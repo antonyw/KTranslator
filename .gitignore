@@ -1,0 +1,26 @@
+# Xcode / macOS Build & User Data
+build/
+DerivedData/
+*.xcuserdata
+xcuserdata/
+
+# Output App and DMG
+*.dmg
+*.app
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# macOS System Files
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+
+# Apple Certificates
+*.cer
+*.cert
+*.p12
+*.mobileprovision

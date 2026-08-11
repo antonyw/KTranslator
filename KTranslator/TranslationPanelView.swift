@@ -1,0 +1,561 @@
+//
+//  TranslationPanelView.swift
+//  KTranslator
+//
+
+import SwiftUI
+import AppKit
+
+struct TranslationPanelView: View {
+    @AppStorage("providerName") private var providerName: String = "DeepSeek"
+    @AppStorage("baseURL") private var baseURL: String = "https://api.deepseek.com"
+    @AppStorage("apiKey") private var apiKey: String = ""
+    @AppStorage("modelName") private var modelName: String = "deepseek-chat"
+    @AppStorage("temperature") private var temperature: Double = 0.3
+    @AppStorage("customPrompt") private var customPrompt: String = ""
+    
+    @State private var sourceText: String = ""
+    @State private var translatedText: String = ""
+    @State private var sourceLanguage: Language = .auto
+    @State private var targetLanguage: Language = .zh
+    @State private var currentMode: PromptMode = .translate
+    @State private var isPinned: Bool = false
+    @State private var isTranslating: Bool = false
+    @State private var errorMessage: String? = nil
+    @State private var showSettings: Bool = false
+    @State private var activeTask: URLSessionDataTask? = nil
+    @State private var detectedLanguage: Language? = nil
+    @State private var tokenUsage: TokenUsage? = nil
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header Bar
+            headerBar
+            
+            Divider()
+                .opacity(0.3)
+            
+            // Content Scroll Area
+            ScrollView {
+                VStack(spacing: 12) {
+                    // Source Input Card
+                    sourceCard
+                    
+                    // Action / Translate Arrow Bar
+                    HStack {
+                        Spacer()
+                        Button(action: triggerTranslate) {
+                            HStack(spacing: 6) {
+                                if isTranslating {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                } else {
+                                    Image(systemName: "sparkles")
+                                }
+                                Text(isTranslating ? "翻译中..." : "翻译")
+                                    .fontWeight(.medium)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(Color.accentColor)
+                            .foregroundColor(.white)
+                            .cornerRadius(16)
+                        }
+                        .buttonStyle(.plain)
+                        .help("翻译 (Enter)")
+                        .disabled(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isTranslating)
+                        Spacer()
+                    }
+                    
+                    // Result Card
+                    resultCard
+                }
+                .padding(14)
+            }
+        }
+        .frame(width: 460, height: 480)
+        .background(.ultraThinMaterial)
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .updateSourceTextNotification)) { notification in
+            if let text = notification.object as? String {
+                self.sourceText = text
+                self.autoDetectAndAdjustLanguage(for: text)
+                if let autoTranslate = notification.userInfo?["autoTranslate"] as? Bool, autoTranslate {
+                    self.triggerTranslate()
+                }
+            }
+        }
+        .onChange(of: sourceText) { oldValue, newValue in
+            self.autoDetectAndAdjustLanguage(for: newValue)
+        }
+        .onAppear {
+            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                if event.keyCode == 53 { // ESC key
+                    WindowManager.shared.hideMainWindowIfUnpinned()
+                }
+                return event
+            }
+        }
+    }
+    
+    // MARK: - Header Bar
+    private var headerBar: some View {
+        HStack(spacing: 8) {
+            // Language Picker Segment
+            HStack(spacing: 2) {
+                Picker("", selection: $sourceLanguage) {
+                    ForEach(Language.allCases) { lang in
+                        if lang == .auto {
+                            if let detected = detectedLanguage {
+                                Text("自动检测 (\(detected.shortName))").tag(lang)
+                            } else {
+                                Text("自动检测").tag(lang)
+                            }
+                        } else {
+                            Text(lang.displayName).tag(lang)
+                        }
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 138)
+                .id("\(sourceLanguage.id)-\(detectedLanguage?.id ?? "none")")
+                
+                Button(action: swapLanguages) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.secondary)
+                        .padding(4)
+                }
+                .buttonStyle(.plain)
+                .help("切换语言")
+                
+                Picker("", selection: $targetLanguage) {
+                    ForEach(Language.allCases.filter { $0 != .auto }) { lang in
+                        Text(lang.displayName).tag(lang)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 95)
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 3)
+            .background(Color.primary.opacity(0.05))
+            .cornerRadius(8)
+            
+            Spacer(minLength: 8)
+            
+            // 3 Header Actions Group (OCR, Pin, Settings)
+            HStack(spacing: 6) {
+                // 1. OCR Button
+                Button(action: triggerOCR) {
+                    Image(systemName: "viewfinder")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .frame(width: 26, height: 26)
+                        .background(Color.primary.opacity(0.05))
+                        .cornerRadius(6)
+                }
+                .buttonStyle(.plain)
+                .help("截图 OCR 识别翻译 (⌥ + S)")
+                
+                // 2. Pin Toggle
+                Button(action: {
+                    isPinned.toggle()
+                    WindowManager.shared.setWindowPinned(isPinned)
+                }) {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(isPinned ? .accentColor : .secondary)
+                        .frame(width: 26, height: 26)
+                        .background(isPinned ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.05))
+                        .cornerRadius(6)
+                }
+                .buttonStyle(.plain)
+                .help(isPinned ? "取消窗口固定" : "固定窗口在最前")
+                
+                // 3. Settings Button
+                Button(action: { showSettings = true }) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .frame(width: 26, height: 26)
+                        .background(Color.primary.opacity(0.05))
+                        .cornerRadius(6)
+                }
+                .buttonStyle(.plain)
+                .help("偏好设置")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 16)
+        .padding(.vertical, 10)
+    }
+    
+    // MARK: - Source Text Card
+    private var sourceCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("原文")
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.secondary)
+                Spacer()
+                if !sourceText.isEmpty {
+                    Button(action: { copyToClipboard(sourceText) }) {
+                        Image(systemName: "doc.on.doc")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("复制原文")
+                    
+                    Button(action: { sourceText = "" }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("清空")
+                }
+            }
+            
+            ZStack(alignment: .topLeading) {
+                SourceTextView(text: $sourceText, onCommit: triggerTranslate)
+                    .frame(minHeight: 80, maxHeight: 150)
+                
+                if sourceText.isEmpty {
+                    Text("在此输入文本（Enter 翻译，Shift+Enter 换行）...")
+                        .font(.body)
+                        .foregroundColor(Color(NSColor.placeholderTextColor))
+                        .padding(.horizontal, 2)
+                        .padding(.vertical, 4)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.03))
+        .cornerRadius(12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Result Card
+    private var resultCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(currentMode == .translate ? "译文" : currentMode.rawValue)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.secondary)
+                Spacer()
+                if !translatedText.isEmpty {
+                    Button(action: { copyToClipboard(translatedText) }) {
+                        Image(systemName: "doc.on.doc")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("复制译文")
+                    
+                    Button(action: triggerTranslate) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("重新翻译")
+                }
+            }
+            
+            if let err = errorMessage {
+                Text(err)
+                    .font(.callout)
+                    .foregroundColor(.red)
+                    .padding(.vertical, 8)
+            } else if isTranslating && translatedText.isEmpty {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("AI 正在思考并翻译中...")
+                        .font(.callout)
+                        .foregroundColor(.secondary)
+                }
+                .padding(.vertical, 16)
+            } else if translatedText.isEmpty {
+                Text("翻译结果将在此显示")
+                    .font(.body)
+                    .foregroundColor(.secondary.opacity(0.5))
+                    .padding(.vertical, 16)
+            } else {
+                Text(translatedText)
+                    .font(.body)
+                    .textSelection(.enabled)
+                    .lineSpacing(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+            }
+            
+            if let usage = tokenUsage, (!translatedText.isEmpty || isTranslating) {
+                Divider()
+                    .opacity(0.2)
+                
+                HStack {
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 10))
+                        Text("共计: \(usage.totalTokens) \(usage.totalTokens == 1 ? "token" : "tokens")")
+                            .font(.system(size: 11, weight: .regular))
+                    }
+                    .foregroundColor(.secondary.opacity(0.85))
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.accentColor.opacity(0.04))
+        .cornerRadius(12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.accentColor.opacity(0.12), lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Actions
+    private func swapLanguages() {
+        if sourceLanguage == .auto {
+            if let detected = detectedLanguage {
+                sourceLanguage = targetLanguage
+                targetLanguage = detected
+            }
+        } else {
+            let temp = sourceLanguage
+            sourceLanguage = targetLanguage
+            targetLanguage = temp
+        }
+    }
+    
+    private func triggerTranslate() {
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        
+        activeTask?.cancel()
+        activeTask = nil
+        
+        isTranslating = true
+        errorMessage = nil
+        translatedText = ""
+        tokenUsage = nil
+        
+        let config = APIConfig(
+            providerName: providerName,
+            baseURL: baseURL,
+            apiKey: apiKey,
+            modelName: modelName,
+            temperature: temperature
+        )
+        
+        let effectiveSourceLanguage = (sourceLanguage == .auto && detectedLanguage != nil) ? detectedLanguage! : sourceLanguage
+        
+        let task = LLMService.shared.translateStream(
+            text: trimmed,
+            sourceLanguage: effectiveSourceLanguage,
+            targetLanguage: targetLanguage,
+            mode: currentMode,
+            config: config,
+            customPrompt: customPrompt,
+            onDelta: { delta in
+                self.translatedText += delta
+            },
+            onTokenUsage: { usage in
+                self.tokenUsage = usage
+            },
+            onCompletion: { result in
+                self.isTranslating = false
+                self.activeTask = nil
+                switch result {
+                case .success(let payload):
+                    if self.translatedText.isEmpty {
+                        self.translatedText = payload.fullText
+                    }
+                    if let serverUsage = payload.usage {
+                        self.tokenUsage = serverUsage
+                    }
+                case .failure(let error):
+                    let nsErr = error as NSError
+                    if nsErr.code != NSURLErrorCancelled {
+                        if self.translatedText.isEmpty {
+                            self.errorMessage = "翻译请求失败: \(error.localizedDescription)"
+                        }
+                    }
+                }
+            }
+        )
+        
+        if task == nil {
+            self.isTranslating = false
+            self.errorMessage = "翻译请求失败: 无效的 Base URL 配置"
+        } else {
+            self.activeTask = task
+        }
+    }
+    
+    private func copyToClipboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+    
+    private func triggerOCR() {
+        WindowManager.shared.recordPreviousApp()
+        WindowManager.shared.hideMainWindow()
+        ScreenCaptureManager.shared.startCropAndOCR { result in
+            WindowManager.shared.activateAndShowMainWindow()
+            switch result {
+            case .success(let recognizedText):
+                let trimmed = recognizedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    self.sourceText = trimmed
+                    self.autoDetectAndAdjustLanguage(for: trimmed)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                        self.triggerTranslate()
+                    }
+                }
+            case .failure(let error):
+                self.errorMessage = "OCR 识别失败: \(error.localizedDescription)"
+            }
+        }
+    }
+    
+    private func autoDetectAndAdjustLanguage(for text: String) {
+        guard let detected = Language.detect(from: text) else {
+            self.detectedLanguage = nil
+            return
+        }
+        
+        self.detectedLanguage = detected
+        
+        // Smart auto-switching target language when source language is .auto
+        if sourceLanguage == .auto {
+            if detected == .zh && targetLanguage == .zh {
+                targetLanguage = .en
+            } else if detected != .zh && targetLanguage != .zh {
+                targetLanguage = .zh
+            }
+        }
+    }
+}
+
+// MARK: - Custom Source Text View (Supports Enter to Submit, Shift/Option+Enter for Newline)
+struct SourceTextView: NSViewRepresentable {
+    @Binding var text: String
+    var onCommit: () -> Void
+    
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+    
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+
+        let contentSize = scrollView.contentSize
+        let textView = CustomNSTextView(frame: NSRect(x: 0, y: 0, width: contentSize.width, height: contentSize.height))
+        textView.minSize = NSSize(width: 0, height: contentSize.height)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.containerSize = NSSize(width: contentSize.width, height: CGFloat.greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainerInset = NSSize(width: 0, height: 4)
+        
+        textView.delegate = context.coordinator
+        textView.onCommit = onCommit
+        textView.font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        textView.textColor = NSColor.labelColor
+        textView.backgroundColor = .clear
+        textView.drawsBackground = false
+        textView.isRichText = false
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        
+        scrollView.documentView = textView
+        return scrollView
+    }
+    
+    func updateNSView(_ nsView: NSScrollView, context: Context) {
+        guard let textView = nsView.documentView as? CustomNSTextView else { return }
+        if textView.string != text {
+            let oldRanges = textView.selectedRanges
+            textView.string = text
+            let nsLength = (text as NSString).length
+            let safeRanges = oldRanges.map { value -> NSValue in
+                let range = value.rangeValue
+                let safeLocation = min(range.location, nsLength)
+                let safeLength = min(range.length, max(0, nsLength - safeLocation))
+                return NSValue(range: NSRange(location: safeLocation, length: safeLength))
+            }
+            textView.selectedRanges = safeRanges
+        }
+        textView.onCommit = onCommit
+    }
+    
+    class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: SourceTextView
+        
+        init(_ parent: SourceTextView) {
+            self.parent = parent
+        }
+        
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            if parent.text != textView.string {
+                parent.text = textView.string
+            }
+        }
+    }
+}
+
+class CustomNSTextView: NSTextView {
+    var onCommit: (() -> Void)?
+    
+    override func keyDown(with event: NSEvent) {
+        // Return key (keyCode 36) or Keypad Enter (keyCode 76)
+        if event.keyCode == 36 || event.keyCode == 76 {
+            // If IME (Input Method Editor) is active (e.g. Chinese Pinyin composition), delegate to standard NSTextView handling
+            if hasMarkedText() {
+                super.keyDown(with: event)
+                return
+            }
+            
+            // Shift+Enter or Option+Enter inserts newline
+            if event.modifierFlags.contains(.shift) || event.modifierFlags.contains(.option) {
+                insertNewline(nil)
+                return
+            }
+            
+            // Plain Enter or Cmd+Enter triggers commit/translation
+            onCommit?()
+            return
+        }
+        
+        super.keyDown(with: event)
+    }
+}
+
+struct TranslationPanelView_Previews: PreviewProvider {
+    static var previews: some View {
+        TranslationPanelView()
+    }
+}
+

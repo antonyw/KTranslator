@@ -1,0 +1,39 @@
+name: Build and Release DMG
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Build App
+        run: |
+          xcodebuild -project KTranslator.xcodeproj \
+            -scheme KTranslator \
+            -configuration Release \
+            -derivedDataPath ./build \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+
+      - name: Package DMG
+        run: |
+          mkdir -p ./dmg_staging
+          cp -R ./build/Build/Products/Release/KTranslator.app ./dmg_staging/
+          ln -s /Applications ./dmg_staging/Applications
+          hdiutil create -volname "KTranslator" -srcfolder ./dmg_staging -ov -format UDZO KTranslator.dmg
+
+      - name: Release DMG
+        uses: softprops/action-gh-release@v2
+        with:
+          files: KTranslator.dmg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
