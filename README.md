@@ -28,9 +28,16 @@ KTranslator 是一款专为 macOS 打造的极简、轻量级翻译软件。软�
 ### 下载 DMG 安装包
 前往本项目右侧的 [Releases 页面](../../releases) 下载最新的 `KTranslator.dmg` 文件。
 
-> **💡 初次打开提示说明**  
-> 由于本项目为个人开源应用，未购买 Apple 付费开发者签名，首次打开如提示“来自未知开发者”：  
-> 请按住键盘 **Control 键** 点击 `KTranslator.app`，在弹出菜单中点击 **“打开”** 即可正常使用。
+> **⚠️ 首次打开提示“已损坏 / 来自未知开发者”解决办法**  
+> 由于本项目为个人开源应用，未购买 Apple 付费开发者证书，从网络（GitHub）下载的应用会被 macOS 系统打上隔离属性 (Quarantine) 并拦截。  
+> **解决步骤**：  
+> 1. 将 `KTranslator.app` 拖入“应用程序 (Applications)”文件夹中。  
+> 2. 打开终端 (Terminal)，粘贴并运行以下命令：  
+>    ```bash
+>    sudo xattr -rd com.apple.quarantine /Applications/KTranslator.app
+>    ```  
+> 3. 输入开机密码回车（输入密码时屏幕不会显示字符，直接输完按 Enter 即可）。  
+> 4. 再次双击 `KTranslator.app` 即可正常打开！
 
 ---
 
@@ -43,7 +50,7 @@ KTranslator 是一款专为 macOS 打造的极简、轻量级翻译软件。软�
 ### 本地编译步骤
 1. 克隆本项目：
    ```bash
-   git clone https://github.com/<your-username>/KTranslator.git
+   git clone https://github.com/antonyw/KTranslator.git
    cd KTranslator
    ```
 2. 在 Xcode 中打开 `KTranslator.xcodeproj`。
