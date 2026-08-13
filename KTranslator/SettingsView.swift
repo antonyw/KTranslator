@@ -95,6 +95,17 @@ struct SettingsView: View {
                     Text("OpenAI").tag("OpenAI")
                     Text("Claude (Anthropic)").tag("Claude")
                     Text("Google Gemini").tag("Gemini")
+                    Text("xAI (Grok)").tag("xAI")
+                    Text("Mistral AI").tag("Mistral")
+                    Text("OpenRouter").tag("OpenRouter")
+                    Text("Groq").tag("Groq")
+                    Text("硅基流动 (SiliconFlow)").tag("SiliconFlow")
+                    Text("通义千问 (阿里云)").tag("Qwen")
+                    Text("Kimi (月之暗面)").tag("Moonshot")
+                    Text("智谱 GLM").tag("Zhipu")
+                    Text("字节豆包 (火山引擎)").tag("Doubao")
+                    Text("零一万物 (Yi)").tag("Yi")
+                    Text("阶跃星辰 (StepFun)").tag("StepFun")
                     Text("自定义 (OpenAI 兼容)").tag("Custom")
                 }
                 .onChange(of: providerName) { oldValue, newValue in
@@ -113,66 +124,62 @@ struct SettingsView: View {
                         UserDefaults.standard.set(newValue, forKey: "apiKey_\(providerName)")
                     }
                 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Model (模型名称):")
-                        Spacer()
-                        if isFetchingModels {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Button(action: fetchAvailableModels) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "arrow.clockwise")
-                                    Text("获取模型列表")
+                LabeledContent("Model (模型名称):") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            TextField("", text: $modelName, prompt: Text("例如 deepseek-chat"))
+                                .textFieldStyle(.roundedBorder)
+                                .onChange(of: modelName) { _, newValue in
+                                    UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
                                 }
-                                .font(.caption)
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                    
-                    HStack(spacing: 6) {
-                        TextField("请先获取模型列表", text: $modelName)
-                            .textFieldStyle(.roundedBorder)
-                            .onChange(of: modelName) { _, newValue in
-                                UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
-                            }
-                        
-                        if !fetchedModels.isEmpty {
-                            Menu {
-                                ForEach(fetchedModels, id: \.self) { item in
-                                    Button(item) {
-                                        modelName = item
+                            
+                            if !fetchedModels.isEmpty {
+                                Menu {
+                                    ForEach(fetchedModels, id: \.self) { item in
+                                        Button(item) {
+                                            modelName = item
+                                        }
                                     }
+                                } label: {
+                                    Image(systemName: "chevron.down.circle.fill")
+                                        .foregroundColor(.accentColor)
                                 }
-                            } label: {
-                                Image(systemName: "chevron.down.circle.fill")
-                                    .foregroundColor(.accentColor)
+                                .menuStyle(.borderlessButton)
+                                .help("从在线列表选择模型")
                             }
-                            .menuStyle(.borderlessButton)
-                            .help("从在线列表选择模型")
+                            
+                            if isFetchingModels {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Button(action: fetchAvailableModels) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "arrow.clockwise")
+                                        Text("获取列表")
+                                    }
+                                    .font(.caption)
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                        
+                        if let msg = fetchStatusMessage {
+                            Text(msg)
+                                .font(.caption)
+                                .foregroundColor(msg.contains("成功") ? .green : .red)
                         }
                     }
-                    
-                    if let msg = fetchStatusMessage {
-                        Text(msg)
-                            .font(.caption)
-                            .foregroundColor(msg.contains("成功") ? .green : .red)
-                    }
                 }
-                .padding(.vertical, 2)
                 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Temperature (随机度/创造力):")
-                        Spacer()
+                LabeledContent("Temperature (随机度):") {
+                    HStack(spacing: 8) {
+                        Slider(value: $temperature, in: 0.0...1.0, step: 0.05)
                         Text(String(format: "%.2f", temperature))
+                            .font(.callout.monospacedDigit())
                             .foregroundColor(.secondary)
+                            .frame(width: 36, alignment: .trailing)
                     }
-                    Slider(value: $temperature, in: 0.0...1.0, step: 0.05)
                 }
-                .padding(.top, 4)
             }
         }
     }
@@ -265,6 +272,28 @@ struct SettingsView: View {
                 baseURL = "https://api.anthropic.com/v1"
             case "Gemini":
                 baseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
+            case "xAI":
+                baseURL = "https://api.x.ai/v1"
+            case "Mistral":
+                baseURL = "https://api.mistral.ai/v1"
+            case "OpenRouter":
+                baseURL = "https://openrouter.ai/api/v1"
+            case "Groq":
+                baseURL = "https://api.groq.com/openai/v1"
+            case "SiliconFlow":
+                baseURL = "https://api.siliconflow.cn/v1"
+            case "Qwen":
+                baseURL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+            case "Moonshot":
+                baseURL = "https://api.moonshot.cn/v1"
+            case "Zhipu":
+                baseURL = "https://open.bigmodel.cn/api/paas/v4"
+            case "Doubao":
+                baseURL = "https://ark.cn-beijing.volces.com/api/v3"
+            case "Yi":
+                baseURL = "https://api.lingyiwanwu.com/v1"
+            case "StepFun":
+                baseURL = "https://api.stepfun.com/v1"
             default:
                 break
             }
