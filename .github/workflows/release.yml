@@ -1,4 +1,4 @@
-name: Build and Release DMG
+name: Build and Release DMG & ZIP
 
 on:
   push:
@@ -27,16 +27,25 @@ jobs:
             -derivedDataPath ./build \
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
 
-      - name: Package DMG
+      - name: Ad-Hoc Sign and Package
         run: |
+          APP_PATH="./build/Build/Products/Release/KTranslator.app"
+          codesign --force --deep --sign - "$APP_PATH"
+          
+          # Create ZIP package
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" KTranslator.zip
+
+          # Create DMG package
           mkdir -p ./dmg_staging
-          cp -R ./build/Build/Products/Release/KTranslator.app ./dmg_staging/
+          cp -R "$APP_PATH" ./dmg_staging/
           ln -s /Applications ./dmg_staging/Applications
           hdiutil create -volname "KTranslator" -srcfolder ./dmg_staging -ov -format UDZO KTranslator.dmg
 
-      - name: Release DMG
+      - name: Release Packages
         uses: softprops/action-gh-release@v2
         with:
-          files: KTranslator.dmg
+          files: |
+            KTranslator.dmg
+            KTranslator.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
