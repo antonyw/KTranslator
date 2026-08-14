@@ -1,4 +1,4 @@
-name: Build and Release DMG & ZIP
+name: Build and Release ZIP
 
 on:
   push:
@@ -41,18 +41,11 @@ jobs:
           # Create ZIP package
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" KTranslator.zip
 
-          # Create DMG package
-          mkdir -p ./dmg_staging
-          cp -R "$APP_PATH" ./dmg_staging/
-          ln -s /Applications ./dmg_staging/Applications
-          hdiutil create -volname "KTranslator" -srcfolder ./dmg_staging -ov -format UDZO KTranslator.dmg
-
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: KTranslator-Build
           path: |
-            KTranslator.dmg
             KTranslator.zip
 
       - name: Release Packages
@@ -61,7 +54,6 @@ jobs:
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}
           files: |
-            KTranslator.dmg
             KTranslator.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

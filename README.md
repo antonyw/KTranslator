@@ -16,7 +16,7 @@ KTranslator 是一款专为 macOS 打造的极简、轻量级翻译软件。软�
 - 📌 **窗口智能控制**：支持置顶（Pin）模式，非置顶状态下失去焦点或按 `ESC` 键自动隐藏。
 - 🤖 **主流大模型接入**：支持 OpenAI、DeepSeek、Claude、Gemini、Ollama（本地大模型）及任何 OpenAI 标准兼容接口。
 - ⚡ **流式打字机渲染**：支持 SSE（Server-Sent Events）打字机流式实时渲染翻译结果与 Token 实时统计。
-- 🌐 **智能语言方向检测**：默认“英翻中 / 中翻英”（检测到中文自动翻译为英文，其他自动翻译为中文），支持手动切换目标语言。
+- 🌐 **智能语言方向检测**：默认"英翻中 / 中翻英"（检测到中文自动翻译为英文，其他自动翻译为中文），支持手动切换目标语言。
 - 🔊 **原生语音朗读 (TTS)**：基于 AVFoundation 实现原文与译文的原生语音朗读。
 - 🎨 **现代 macOS 磨砂视觉**：采用 SwiftUI + macOS 原生磨砂玻璃（Material）视觉风格，完美适配浅色与深色模式。
 - 🔗 **效率联动**：支持 URL Scheme 外部调用（与 Raycast / Alfred 等效率神器无缝联动）。
@@ -25,19 +25,9 @@ KTranslator 是一款专为 macOS 打造的极简、轻量级翻译软件。软�
 
 ## 📥 安装与使用
 
-### 下载 DMG 安装包
-前往本项目右侧的 [Releases 页面](../../releases) 下载最新的 `KTranslator.dmg` 文件。
-
-> **⚠️ 首次打开提示“已损坏 / 来自未知开发者”解决办法**  
-> 由于本项目为个人开源应用，未购买 Apple 付费开发者证书，从网络（GitHub）下载的应用会被 macOS 系统打上隔离属性 (Quarantine) 并拦截。  
-> **解决步骤**：  
-> 1. 将 `KTranslator.app` 拖入“应用程序 (Applications)”文件夹中。  
-> 2. 打开终端 (Terminal)，粘贴并运行以下命令：  
->    ```bash
->    sudo xattr -rd com.apple.quarantine /Applications/KTranslator.app
->    ```  
-> 3. 输入开机密码回车（输入密码时屏幕不会显示字符，直接输完按 Enter 即可）。  
-> 4. 再次双击 `KTranslator.app` 即可正常打开！
+1. 前往本项目 [Releases 页面](../../releases) 下载最新的 `KTranslator.zip`。
+2. 解压并将 `KTranslator.app` 拖入 **“应用程序 (Applications)”** 文件夹。
+3. 双击 `KTranslator.app` 即可直接运行使用。
 
 ---
 
@@ -56,12 +46,14 @@ KTranslator 是一款专为 macOS 打造的极简、轻量级翻译软件。软�
 2. 在 Xcode 中打开 `KTranslator.xcodeproj`。
 3. 选择 Target 为 `KTranslator`，按 `Cmd + R` 即可编译并运行应用。
 
-### 本地一键打包 DMG
-直接在终端运行根目录下的打包脚本：
+### 本地一键打包 ZIP
+直接在终端运行打包命令：
 ```bash
-./build_dmg.sh
+xcodebuild -project KTranslator.xcodeproj -scheme KTranslator -configuration Release -derivedDataPath ./build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+codesign --force --deep --sign - ./build/Build/Products/Release/KTranslator.app
+ditto -c -k --sequesterRsrc --keepParent ./build/Build/Products/Release/KTranslator.app KTranslator.zip
 ```
-运行完成后将在根目录生成 `KTranslator.dmg` 安装文件。
+运行完成后将在当前目录生成 `KTranslator.zip`。
 
 ---
 

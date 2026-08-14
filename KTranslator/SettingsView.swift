@@ -124,51 +124,48 @@ struct SettingsView: View {
                         UserDefaults.standard.set(newValue, forKey: "apiKey_\(providerName)")
                     }
                 
-                LabeledContent("Model (模型名称):") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            TextField("", text: $modelName, prompt: Text("例如 deepseek-chat"))
-                                .textFieldStyle(.roundedBorder)
-                                .onChange(of: modelName) { _, newValue in
-                                    UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
-                                }
-                            
-                            if !fetchedModels.isEmpty {
-                                Menu {
-                                    ForEach(fetchedModels, id: \.self) { item in
-                                        Button(item) {
-                                            modelName = item
-                                        }
-                                    }
-                                } label: {
-                                    Image(systemName: "chevron.down.circle.fill")
-                                        .foregroundColor(.accentColor)
-                                }
-                                .menuStyle(.borderlessButton)
-                                .help("从在线列表选择模型")
+                HStack {
+                    Text("Model (模型名称):")
+                    Spacer()
+                    if isFetchingModels {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Button(action: fetchAvailableModels) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.clockwise")
+                                Text("获取模型列表")
                             }
-                            
-                            if isFetchingModels {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                Button(action: fetchAvailableModels) {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "arrow.clockwise")
-                                        Text("获取列表")
-                                    }
-                                    .font(.caption)
-                                }
-                                .buttonStyle(.borderless)
-                            }
+                            .font(.caption)
                         }
-                        
-                        if let msg = fetchStatusMessage {
-                            Text(msg)
-                                .font(.caption)
-                                .foregroundColor(msg.contains("成功") ? .green : .red)
+                        .buttonStyle(.borderless)
+                    }
+                }
+                
+                if fetchedModels.isEmpty {
+                    TextField("请先获取模型列表", text: $modelName)
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: modelName) { _, newValue in
+                            UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
+                        }
+                } else {
+                    Picker("", selection: $modelName) {
+                        if !fetchedModels.contains(modelName) && !modelName.isEmpty {
+                            Text(modelName).tag(modelName)
+                        }
+                        ForEach(fetchedModels, id: \.self) { model in
+                            Text(model).tag(model)
                         }
                     }
+                    .onChange(of: modelName) { _, newValue in
+                        UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
+                    }
+                }
+                
+                if let msg = fetchStatusMessage {
+                    Text(msg)
+                        .font(.caption)
+                        .foregroundColor(msg.contains("成功") ? .green : .red)
                 }
                 
                 LabeledContent("Temperature (随机度):") {
