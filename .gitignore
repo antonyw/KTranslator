@@ -4,9 +4,10 @@ DerivedData/
 *.xcuserdata
 xcuserdata/
 
-# Output App and DMG
+# Output App, DMG and ZIP
 *.dmg
 *.app
+*.zip
 
 # Swift Package Manager
 .build/

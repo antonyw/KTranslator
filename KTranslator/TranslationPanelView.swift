@@ -33,44 +33,22 @@ struct TranslationPanelView: View {
             headerBar
             
             Divider()
-                .opacity(0.3)
+                .opacity(0.12)
             
             // Content Scroll Area
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 11) {
                     // Source Input Card
                     sourceCard
                     
-                    // Action / Translate Arrow Bar
-                    HStack {
-                        Spacer()
-                        Button(action: triggerTranslate) {
-                            HStack(spacing: 6) {
-                                if isTranslating {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                } else {
-                                    Image(systemName: "sparkles")
-                                }
-                                Text(isTranslating ? "翻译中..." : "翻译")
-                                    .fontWeight(.medium)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                            .background(Color.accentColor)
-                            .foregroundColor(.white)
-                            .cornerRadius(16)
-                        }
-                        .buttonStyle(.plain)
-                        .help("翻译 (Enter)")
-                        .disabled(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isTranslating)
-                        Spacer()
-                    }
+                    // Action / Translate Bar
+                    translateButton
                     
                     // Result Card
                     resultCard
                 }
-                .padding(14)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
             }
         }
         .frame(width: 460, height: 480)
@@ -87,7 +65,7 @@ struct TranslationPanelView: View {
                 }
             }
         }
-        .onChange(of: sourceText) { oldValue, newValue in
+        .onChange(of: sourceText) { _, newValue in
             self.autoDetectAndAdjustLanguage(for: newValue)
         }
         .onAppear {
@@ -103,7 +81,7 @@ struct TranslationPanelView: View {
     // MARK: - Header Bar
     private var headerBar: some View {
         HStack(spacing: 8) {
-            // Language Picker Segment
+            // Language Picker Capsule
             HStack(spacing: 2) {
                 Picker("", selection: $sourceLanguage) {
                     ForEach(Language.allCases) { lang in
@@ -120,14 +98,16 @@ struct TranslationPanelView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
-                .frame(width: 138)
+                .frame(width: 136)
                 .id("\(sourceLanguage.id)-\(detectedLanguage?.id ?? "none")")
                 
                 Button(action: swapLanguages) {
                     Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 9.5, weight: .bold))
                         .foregroundColor(.secondary)
-                        .padding(4)
+                        .frame(width: 20, height: 20)
+                        .background(Color.primary.opacity(0.03))
+                        .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .help("切换语言")
@@ -143,83 +123,67 @@ struct TranslationPanelView: View {
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 3)
-            .background(Color.primary.opacity(0.05))
-            .cornerRadius(8)
+            .background(Color.primary.opacity(0.04))
+            .cornerRadius(7)
             
             Spacer(minLength: 8)
             
-            // 3 Header Actions Group (OCR, Pin, Settings)
-            HStack(spacing: 6) {
+            // Header Action Buttons (OCR, Pin, Settings)
+            HStack(spacing: 5) {
                 // 1. OCR Button
-                Button(action: triggerOCR) {
-                    Image(systemName: "viewfinder")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.secondary)
-                        .frame(width: 26, height: 26)
-                        .background(Color.primary.opacity(0.05))
-                        .cornerRadius(6)
-                }
-                .buttonStyle(.plain)
-                .help("截图 OCR 识别翻译 (⌥ + S)")
+                HeaderActionButton(
+                    icon: "viewfinder",
+                    tooltip: "截图 OCR 识别翻译 (⌥ + S)",
+                    action: triggerOCR
+                )
                 
                 // 2. Pin Toggle
-                Button(action: {
-                    isPinned.toggle()
-                    WindowManager.shared.setWindowPinned(isPinned)
-                }) {
-                    Image(systemName: isPinned ? "pin.fill" : "pin")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(isPinned ? .accentColor : .secondary)
-                        .frame(width: 26, height: 26)
-                        .background(isPinned ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.05))
-                        .cornerRadius(6)
-                }
-                .buttonStyle(.plain)
-                .help(isPinned ? "取消窗口固定" : "固定窗口在最前")
+                HeaderActionButton(
+                    icon: isPinned ? "pin.fill" : "pin",
+                    tooltip: isPinned ? "取消窗口固定" : "固定窗口在最前",
+                    isActive: isPinned,
+                    action: {
+                        isPinned.toggle()
+                        WindowManager.shared.setWindowPinned(isPinned)
+                    }
+                )
                 
                 // 3. Settings Button
-                Button(action: { showSettings = true }) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.secondary)
-                        .frame(width: 26, height: 26)
-                        .background(Color.primary.opacity(0.05))
-                        .cornerRadius(6)
-                }
-                .buttonStyle(.plain)
-                .help("偏好设置")
+                HeaderActionButton(
+                    icon: "gearshape",
+                    tooltip: "偏好设置",
+                    action: { showSettings = true }
+                )
             }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
     }
     
     // MARK: - Source Text Card
     private var sourceCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text("原文")
-                    .font(.caption)
-                    .fontWeight(.semibold)
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.secondary)
+                
                 Spacer()
+                
                 if !sourceText.isEmpty {
-                    Button(action: { copyToClipboard(sourceText) }) {
-                        Image(systemName: "doc.on.doc")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                    HStack(spacing: 4) {
+                        CardIconButton(
+                            icon: "doc.on.doc",
+                            tooltip: "复制原文",
+                            action: { copyToClipboard(sourceText) }
+                        )
+                        
+                        CardIconButton(
+                            icon: "xmark.circle.fill",
+                            tooltip: "清空",
+                            action: { sourceText = "" }
+                        )
                     }
-                    .buttonStyle(.plain)
-                    .help("复制原文")
-                    
-                    Button(action: { sourceText = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("清空")
                 }
             }
             
@@ -229,100 +193,149 @@ struct TranslationPanelView: View {
                 
                 if sourceText.isEmpty {
                     Text("在此输入文本（Enter 翻译，Shift+Enter 换行）...")
-                        .font(.body)
+                        .font(.system(size: 13))
                         .foregroundColor(Color(NSColor.placeholderTextColor))
                         .padding(.horizontal, 2)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 3)
                         .allowsHitTesting(false)
                 }
             }
         }
-        .padding(12)
-        .background(Color.primary.opacity(0.03))
-        .cornerRadius(12)
+        .padding(11)
+        .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+        .cornerRadius(10)
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 10)
                 .stroke(Color.primary.opacity(0.06), lineWidth: 1)
         )
+    }
+    
+    // MARK: - Action / Translate Button
+    private var translateButton: some View {
+        HStack {
+            Spacer()
+            Button(action: triggerTranslate) {
+                HStack(spacing: 5) {
+                    if isTranslating {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("翻译中...")
+                            .font(.system(size: 12, weight: .medium))
+                    } else {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .medium))
+                        Text("翻译")
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(
+                    LinearGradient(
+                        colors: [Color.accentColor, Color.accentColor.opacity(0.88)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .foregroundColor(.white)
+                .cornerRadius(14)
+                .shadow(color: Color.accentColor.opacity(0.2), radius: 3, x: 0, y: 1.5)
+            }
+            .buttonStyle(.plain)
+            .help("翻译 (Enter)")
+            .disabled(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isTranslating)
+            .opacity(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1.0)
+            Spacer()
+        }
     }
     
     // MARK: - Result Card
     private var resultCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(currentMode == .translate ? "译文" : currentMode.rawValue)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.secondary)
-                Spacer()
-                if !translatedText.isEmpty {
-                    Button(action: { copyToClipboard(translatedText) }) {
-                        Image(systemName: "doc.on.doc")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("复制译文")
+                HStack(spacing: 6) {
+                    Text(currentMode == .translate ? "译文" : currentMode.rawValue)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.secondary)
                     
-                    Button(action: triggerTranslate) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                    let displayModel = modelName.isEmpty ? providerName : modelName
+                    Text(displayModel)
+                        .font(.system(size: 9.5, weight: .regular))
+                        .foregroundColor(.secondary.opacity(0.75))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Color.primary.opacity(0.04))
+                        .cornerRadius(4)
+                }
+                
+                Spacer()
+                
+                if !translatedText.isEmpty {
+                    HStack(spacing: 4) {
+                        CardIconButton(
+                            icon: "doc.on.doc",
+                            tooltip: "复制译文",
+                            action: { copyToClipboard(translatedText) }
+                        )
+                        
+                        CardIconButton(
+                            icon: "arrow.clockwise",
+                            tooltip: "重新翻译",
+                            action: triggerTranslate
+                        )
                     }
-                    .buttonStyle(.plain)
-                    .help("重新翻译")
                 }
             }
             
             if let err = errorMessage {
                 Text(err)
-                    .font(.callout)
-                    .foregroundColor(.red)
-                    .padding(.vertical, 8)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(.red.opacity(0.9))
+                    .padding(.vertical, 6)
             } else if isTranslating && translatedText.isEmpty {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
                     Text("AI 正在思考并翻译中...")
-                        .font(.callout)
+                        .font(.system(size: 12.5))
                         .foregroundColor(.secondary)
                 }
                 .padding(.vertical, 16)
             } else if translatedText.isEmpty {
                 Text("翻译结果将在此显示")
-                    .font(.body)
+                    .font(.system(size: 12.5))
                     .foregroundColor(.secondary.opacity(0.5))
                     .padding(.vertical, 16)
             } else {
                 Text(translatedText)
-                    .font(.body)
+                    .font(.system(size: 13.5))
                     .textSelection(.enabled)
-                    .lineSpacing(4)
+                    .lineSpacing(4.5)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 2)
             }
             
             if let usage = tokenUsage, (!translatedText.isEmpty || isTranslating) {
                 Divider()
-                    .opacity(0.2)
+                    .opacity(0.12)
                 
                 HStack {
                     Spacer()
                     HStack(spacing: 4) {
                         Image(systemName: "cpu")
-                            .font(.system(size: 10))
+                            .font(.system(size: 9.5))
                         Text("共计: \(usage.totalTokens) \(usage.totalTokens == 1 ? "token" : "tokens")")
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.system(size: 10.5))
                     }
-                    .foregroundColor(.secondary.opacity(0.85))
+                    .foregroundColor(.secondary.opacity(0.75))
                 }
             }
         }
-        .padding(12)
-        .background(Color.accentColor.opacity(0.04))
-        .cornerRadius(12)
+        .padding(11)
+        .background(Color.accentColor.opacity(0.035))
+        .cornerRadius(10)
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 10)
                 .stroke(Color.accentColor.opacity(0.12), lineWidth: 1)
         )
     }
@@ -451,6 +464,57 @@ struct TranslationPanelView: View {
     }
 }
 
+// MARK: - UI Helper Components (Pure UI Styling)
+
+struct HeaderActionButton: View {
+    let icon: String
+    let tooltip: String
+    var isActive: Bool = false
+    let action: () -> Void
+    
+    @State private var isHovered: Bool = false
+    
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(isActive ? .accentColor : (isHovered ? .primary : .secondary))
+                .frame(width: 26, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(isActive ? Color.accentColor.opacity(0.15) : (isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.04)))
+                )
+        }
+        .buttonStyle(.plain)
+        .help(tooltip)
+        .onHover { isHovered = $0 }
+    }
+}
+
+struct CardIconButton: View {
+    let icon: String
+    let tooltip: String
+    let action: () -> Void
+    
+    @State private var isHovered: Bool = false
+    
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(isHovered ? .primary : .secondary.opacity(0.8))
+                .frame(width: 20, height: 20)
+                .background(
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(isHovered ? Color.primary.opacity(0.07) : Color.clear)
+                )
+        }
+        .buttonStyle(.plain)
+        .help(tooltip)
+        .onHover { isHovered = $0 }
+    }
+}
+
 // MARK: - Custom Source Text View (Supports Enter to Submit, Shift/Option+Enter for Newline)
 struct SourceTextView: NSViewRepresentable {
     @Binding var text: String
@@ -477,11 +541,11 @@ struct SourceTextView: NSViewRepresentable {
         textView.autoresizingMask = [.width]
         textView.textContainer?.containerSize = NSSize(width: contentSize.width, height: CGFloat.greatestFiniteMagnitude)
         textView.textContainer?.widthTracksTextView = true
-        textView.textContainerInset = NSSize(width: 0, height: 4)
+        textView.textContainerInset = NSSize(width: 0, height: 2)
         
         textView.delegate = context.coordinator
         textView.onCommit = onCommit
-        textView.font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        textView.font = NSFont.systemFont(ofSize: 13.5)
         textView.textColor = NSColor.labelColor
         textView.backgroundColor = .clear
         textView.drawsBackground = false
@@ -558,4 +622,3 @@ struct TranslationPanelView_Previews: PreviewProvider {
         TranslationPanelView()
     }
 }
-

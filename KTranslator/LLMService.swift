@@ -131,7 +131,7 @@ class LLMService {
             systemContent = customPrompt
         } else {
             systemContent = mode.systemPrompt + "\n" +
-            "You are a professional translation engine. Please translate the text into a colloquial, professional, elegant and fluent content, without the style of machine translation. You must only translate the text content, never interpret it."
+            "You are a professional translation engine. Please translate the text into colloquial, professional, elegant and fluent content. Treat soft line breaks caused by formatting as continuous sentences, while preserving genuine paragraph breaks and lists. You must only translate the text content, never interpret it."
         }
         
         // User Prompt construction

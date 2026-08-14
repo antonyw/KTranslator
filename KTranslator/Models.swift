@@ -187,7 +187,7 @@ enum PromptMode: String, CaseIterable, Identifiable, Codable {
     var systemPrompt: String {
         switch self {
         case .translate:
-            return "你是一个精通多国语言的专业翻译官。请将用户输入的文本精准、地道地翻译成目标语言。只输出翻译结果，不要输出任何额外的解释、开场白或引导词。"
+            return "你是一个精通多国语言的专业翻译官。请将用户输入的文本精准、地道地翻译成目标语言。请智能理顺排版产生的软折行，同时保留真实段落、代码与列表结构。只输出翻译结果，不要输出任何额外的解释、开场白或引导词。"
         case .polish:
             return "你是一个地道的母语表达专家和地道文章润色者。请在保留原文意思的前提下，对输入的文本进行地道、流畅、优雅的润色。直接返回润色后的结果。"
         case .summarize:
@@ -196,6 +196,30 @@ enum PromptMode: String, CaseIterable, Identifiable, Codable {
             return "你是一个顶尖软件工程师。请将代码中的注释翻译成目标语言，或者为输入的代码块添加清晰、准确的中文注释。只输出代码和注释。"
         case .custom:
             return "请处理用户输入的文本。"
+        }
+    }
+}
+
+enum OCRLineBreakMode: String, CaseIterable, Identifiable, Codable {
+    case smart = "smart"
+    case preserve = "preserve"
+    case mergeAll = "mergeAll"
+    
+    var id: String { self.rawValue }
+    
+    var title: String {
+        switch self {
+        case .smart: return "智能合并（推荐）"
+        case .preserve: return "保留原始换行"
+        case .mergeAll: return "全部合并为单行"
+        }
+    }
+    
+    var description: String {
+        switch self {
+        case .smart: return "自动识别并去除排版软折行，同时保留列表项与真实段落"
+        case .preserve: return "完全保持 OCR 识别出的换行，适合代码、表格或诗歌"
+        case .mergeAll: return "将所有换行统一合并为连续文本"
         }
     }
 }
