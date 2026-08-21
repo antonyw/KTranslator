@@ -9,6 +9,7 @@ import Carbon
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     
+    @ObservedObject private var langManager = LanguageManager.shared
     @ObservedObject private var hotkeyManager = HotkeyManager.shared
     
     @AppStorage("providerName") private var providerName: String = "DeepSeek"
@@ -64,7 +65,7 @@ struct SettingsView: View {
     private var headerView: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("偏好设置")
+                Text(L10n.preferencesTitle)
                     .font(.headline)
                     .fontWeight(.semibold)
                 Spacer()
@@ -74,10 +75,11 @@ struct SettingsView: View {
             
             // Modern Segmented Tab Bar
             HStack(spacing: 4) {
-                TabButton(index: 0, title: "服务配置", icon: "cpu", selectedTab: $selectedTab)
-                TabButton(index: 1, title: "OCR 与排版", icon: "text.viewfinder", selectedTab: $selectedTab)
-                TabButton(index: 2, title: "提示词", icon: "text.bubble", selectedTab: $selectedTab)
-                TabButton(index: 3, title: "快捷键", icon: "keyboard", selectedTab: $selectedTab)
+                TabButton(index: 0, title: L10n.tabService, icon: "cpu", selectedTab: $selectedTab)
+                TabButton(index: 1, title: L10n.tabOCR, icon: "text.viewfinder", selectedTab: $selectedTab)
+                TabButton(index: 2, title: L10n.tabPrompts, icon: "text.bubble", selectedTab: $selectedTab)
+                TabButton(index: 3, title: L10n.tabShortcuts, icon: "keyboard", selectedTab: $selectedTab)
+                TabButton(index: 4, title: L10n.tabGeneral, icon: "gearshape", selectedTab: $selectedTab)
             }
             .padding(3)
             .background(Color.primary.opacity(0.04))
@@ -102,6 +104,8 @@ struct SettingsView: View {
                     promptSettingsTab
                 case 3:
                     shortcutsSettingsTab
+                case 4:
+                    generalSettingsTab
                 default:
                     EmptyView()
                 }
@@ -110,18 +114,97 @@ struct SettingsView: View {
         }
     }
     
+    // MARK: - Tab 0: General Settings
+    private var generalSettingsTab: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            // UI Language Section
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.generalPreferences)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.secondary)
+                
+                VStack(spacing: 12) {
+                    SettingsRow(label: L10n.uiLanguage) {
+                        Picker("", selection: $langManager.selectedLanguage) {
+                            Text(L10n.languageSystem).tag(AppLanguage.system)
+                            Text(L10n.languageZh).tag(AppLanguage.zh)
+                            Text(L10n.languageEn).tag(AppLanguage.en)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                    }
+                    
+                    HStack {
+                        Text(L10n.uiLanguageDesc)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                        Spacer()
+                    }
+                    .padding(.leading, 152)
+                }
+                .padding(14)
+                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                )
+            }
+            
+            // About Section
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.aboutSection)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.secondary)
+                
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        Image(nsImage: NSApp.applicationIconImage)
+                            .resizable()
+                            .frame(width: 44, height: 44)
+                            .cornerRadius(10)
+                        
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("KTranslator")
+                                .font(.system(size: 14, weight: .bold))
+                            
+                            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+                            Text("\(L10n.versionLabel) \(version)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    
+                    Divider().opacity(0.15)
+                    
+                    Text(L10n.appDescription)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(.secondary)
+                        .lineSpacing(3)
+                }
+                .padding(14)
+                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                )
+            }
+        }
+    }
+    
     // MARK: - Tab 1: Service Settings
     private var serviceSettingsTab: some View {
         VStack(alignment: .leading, spacing: 18) {
             // Provider & URL Group
             VStack(alignment: .leading, spacing: 12) {
-                Text("大模型服务商配置")
+                Text(L10n.llmProviderConfig)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.secondary)
                 
                 VStack(spacing: 10) {
                     // Provider Picker
-                    SettingsRow(label: "服务商预设") {
+                    SettingsRow(label: L10n.providerPreset) {
                         Picker("", selection: $providerName) {
                             Text("DeepSeek").tag("DeepSeek")
                             Text("OpenAI").tag("OpenAI")
@@ -131,14 +214,14 @@ struct SettingsView: View {
                             Text("Mistral AI").tag("Mistral")
                             Text("OpenRouter").tag("OpenRouter")
                             Text("Groq").tag("Groq")
-                            Text("硅基流动 (SiliconFlow)").tag("SiliconFlow")
-                            Text("通义千问 (阿里云)").tag("Qwen")
-                            Text("Kimi (月之暗面)").tag("Moonshot")
-                            Text("智谱 GLM").tag("Zhipu")
-                            Text("字节豆包 (火山引擎)").tag("Doubao")
-                            Text("零一万物 (Yi)").tag("Yi")
-                            Text("阶跃星辰 (StepFun)").tag("StepFun")
-                            Text("自定义 (OpenAI 兼容)").tag("Custom")
+                            Text(langManager.isChinese ? "硅基流动 (SiliconFlow)" : "SiliconFlow").tag("SiliconFlow")
+                            Text(langManager.isChinese ? "通义千问 (阿里云)" : "Qwen (Alibaba Cloud)").tag("Qwen")
+                            Text(langManager.isChinese ? "Kimi (月之暗面)" : "Kimi (Moonshot)").tag("Moonshot")
+                            Text(langManager.isChinese ? "智谱 GLM" : "Zhipu GLM").tag("Zhipu")
+                            Text(langManager.isChinese ? "字节豆包 (火山引擎)" : "Doubao (Volcengine)").tag("Doubao")
+                            Text(langManager.isChinese ? "零一万物 (Yi)" : "01.AI (Yi)").tag("Yi")
+                            Text(langManager.isChinese ? "阶跃星辰 (StepFun)" : "StepFun").tag("StepFun")
+                            Text(langManager.isChinese ? "自定义 (OpenAI 兼容)" : "Custom (OpenAI Compatible)").tag("Custom")
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)
@@ -148,7 +231,7 @@ struct SettingsView: View {
                     }
                     
                     // Base URL
-                    SettingsRow(label: "接口地址 (Base URL)") {
+                    SettingsRow(label: L10n.baseURL) {
                         TextField("https://api.deepseek.com/v1", text: $baseURL)
                             .textFieldStyle(.roundedBorder)
                             .onChange(of: baseURL) { _, newValue in
@@ -157,7 +240,7 @@ struct SettingsView: View {
                     }
                     
                     // API Key
-                    SettingsRow(label: "密钥 (API Key)") {
+                    SettingsRow(label: L10n.apiKey) {
                         SecureField("sk-...", text: $apiKey)
                             .textFieldStyle(.roundedBorder)
                             .onChange(of: apiKey) { _, newValue in
@@ -166,11 +249,11 @@ struct SettingsView: View {
                     }
                     
                     // Model Selection
-                    SettingsRow(label: "模型名称 (Model)") {
+                    SettingsRow(label: L10n.modelName) {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
                                 if fetchedModels.isEmpty {
-                                    TextField("输入或获取模型名称", text: $modelName)
+                                    TextField(L10n.modelPlaceholder, text: $modelName)
                                         .textFieldStyle(.roundedBorder)
                                         .onChange(of: modelName) { _, newValue in
                                             UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
@@ -200,7 +283,7 @@ struct SettingsView: View {
                                             Image(systemName: "arrow.clockwise")
                                                 .font(.system(size: 10, weight: .bold))
                                         }
-                                        Text(isFetchingModels ? "拉取中" : "拉取模型")
+                                        Text(isFetchingModels ? L10n.fetchingModels : L10n.fetchModels)
                                             .font(.system(size: 11))
                                     }
                                     .padding(.horizontal, 8)
@@ -215,13 +298,13 @@ struct SettingsView: View {
                             if let msg = fetchStatusMessage {
                                 Text(msg)
                                     .font(.system(size: 11))
-                                    .foregroundColor(msg.contains("成功") ? .green : .red.opacity(0.85))
+                                    .foregroundColor(msg.contains("成功") || msg.contains("Successfully") ? .green : .red.opacity(0.85))
                             }
                         }
                     }
                     
                     // Temperature Slider
-                    SettingsRow(label: "随机度 (Temperature)") {
+                    SettingsRow(label: L10n.temperature) {
                         HStack(spacing: 10) {
                             Slider(value: $temperature, in: 0.0...1.0, step: 0.05)
                             Text(String(format: "%.2f", temperature))
@@ -246,14 +329,14 @@ struct SettingsView: View {
     private var ocrSettingsTab: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("OCR 截图识别与排版处理")
+                Text(L10n.ocrConfigTitle)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.secondary)
                 
                 VStack(alignment: .leading, spacing: 14) {
                     // Line Break Strategy Picker
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("换行处理策略：")
+                        Text(L10n.lineBreakStrategy)
                             .font(.system(size: 12.5, weight: .medium))
                         
                         Picker("", selection: $ocrLineBreakMode) {
@@ -286,10 +369,10 @@ struct SettingsView: View {
                                     .opacity(0.15)
                                 
                                 VStack(alignment: .leading, spacing: 6) {
-                                    featureBullet(title: "视觉几何排版分析", desc: "自动计算行距与行宽，精准区分排版软折行与真实段落")
-                                    featureBullet(title: "英文连字符修复", desc: "自动识别并合并换行断开的单词（如 inter- national）")
-                                    featureBullet(title: "中文排版优化", desc: "中文字符无缝连接不产生多余空格，中英与数字保留标准间距")
-                                    featureBullet(title: "结构化内容保护", desc: "列表项（1. 2. 3. / • ）、代码块与标点独占行均不误合并")
+                                    featureBullet(title: L10n.visualGeometryAnalysis, desc: L10n.visualGeometryDesc)
+                                    featureBullet(title: L10n.hyphenRepair, desc: L10n.hyphenRepairDesc)
+                                    featureBullet(title: L10n.cjkOptimization, desc: L10n.cjkOptimizationDesc)
+                                    featureBullet(title: L10n.structuredProtection, desc: L10n.structuredProtectionDesc)
                                 }
                             }
                         }
@@ -328,14 +411,14 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("自定义 Prompt (系统提示词)")
+                    Text(L10n.customPromptTitle)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.secondary)
                     
                     Spacer()
                     
                     if !customPrompt.isEmpty {
-                        Button("清空自定义") {
+                        Button(L10n.clearCustom) {
                             customPrompt = ""
                         }
                         .font(.system(size: 11))
@@ -345,7 +428,7 @@ struct SettingsView: View {
                 }
                 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("输入自定义系统提示词后，大模型将遵循该指示进行文本处理；留空则使用内置的高水准翻译提示词：")
+                    Text(L10n.promptDescription)
                         .font(.system(size: 11.5))
                         .foregroundColor(.secondary)
                         .lineSpacing(2)
@@ -364,7 +447,7 @@ struct SettingsView: View {
                             )
                         
                         if customPrompt.isEmpty {
-                            Text("例如：你是一个资深科技论文翻译官，请使用地道学术英语翻译以下内容...")
+                            Text(L10n.promptPlaceholder)
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundColor(Color(NSColor.placeholderTextColor))
                                 .padding(.horizontal, 13)
@@ -389,14 +472,14 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("全局快捷键")
+                    Text(L10n.globalShortcuts)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.secondary)
                     
                     Spacer()
                     
                     if !hotkeyManager.isAllDefault {
-                        Button("恢复全部默认") {
+                        Button(L10n.resetAllDefaults) {
                             withAnimation(.easeInOut(duration: 0.18)) {
                                 hotkeyManager.resetToDefaults()
                                 shortcutErrorMessage = nil
@@ -443,7 +526,7 @@ struct SettingsView: View {
                     Image(systemName: "keyboard")
                         .font(.system(size: 11))
                         .padding(.top, 1)
-                    Text("点击快捷键按钮即可录制自定义快捷键，支持 ⌥、⌘、⌃、⇧ 等组合；按 Esc 键可取消录制。")
+                    Text(L10n.shortcutTip1)
                         .font(.system(size: 11))
                         .lineSpacing(2)
                 }
@@ -453,7 +536,7 @@ struct SettingsView: View {
                     Image(systemName: "info.circle")
                         .font(.system(size: 11))
                         .padding(.top, 1)
-                    Text("全局划词与截图功能需要在系统「设置 > 隐私与安全性 > 辅助功能与屏幕录制」中授予权限。")
+                    Text(L10n.shortcutTip2)
                         .font(.system(size: 11))
                         .lineSpacing(2)
                 }
@@ -475,7 +558,7 @@ struct SettingsView: View {
                         .font(.system(size: 12.5, weight: .medium))
                     
                     if isDefault {
-                        Text("默认")
+                        Text(L10n.shortcutDefaultBadge)
                             .font(.system(size: 9.5, weight: .regular))
                             .foregroundColor(.secondary.opacity(0.7))
                             .padding(.horizontal, 4.5)
@@ -506,7 +589,7 @@ struct SettingsView: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .help("恢复为默认快捷键 (\(type.defaultShortcut.displayString))")
+                    .help(L10n.resetShortcutHelp(type.defaultShortcut.displayString))
                 }
                 
                 // Shortcut badge / recorder button
@@ -529,7 +612,7 @@ struct SettingsView: View {
                                         .foregroundColor(.accentColor)
                                         .cornerRadius(4)
                                 }
-                                Text("按下按键...")
+                                Text(L10n.recordingPressKey)
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.secondary)
                                     .padding(.leading, 2)
@@ -537,11 +620,11 @@ struct SettingsView: View {
                                 Image(systemName: "record.circle")
                                     .font(.system(size: 11))
                                     .foregroundColor(.accentColor)
-                                Text("按下快捷键...")
+                                Text(L10n.recordingPressShortcut)
                                     .font(.system(size: 11.5, weight: .medium))
                                     .foregroundColor(.accentColor)
                                 
-                                Text("Esc 取消")
+                                Text(L10n.escToCancel)
                                     .font(.system(size: 10))
                                     .foregroundColor(.secondary.opacity(0.8))
                                     .padding(.leading, 2)
@@ -573,7 +656,7 @@ struct SettingsView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .help(isRecording ? "正在录制快捷键，按 Esc 键取消" : "点击以修改快捷键")
+                .help(isRecording ? L10n.recordingHelp : L10n.clickToRecordHelp)
             }
         }
         .padding(.vertical, 2)
@@ -610,7 +693,7 @@ struct SettingsView: View {
                 let hasModifier = (carbonMods & UInt32(cmdKey | optionKey | controlKey)) != 0
                 
                 if !isFunctionKey && !hasModifier {
-                    self.shortcutErrorMessage = "快捷键需包含 ⌥、⌘ 或 ⌃ 等修饰键"
+                    self.shortcutErrorMessage = L10n.shortcutModifierError
                     NSSound.beep()
                     return nil
                 }
@@ -621,7 +704,7 @@ struct SettingsView: View {
                 for otherType in ShortcutType.allCases where otherType != activeType {
                     let existing = self.hotkeyManager.shortcut(for: otherType)
                     if existing == candidate {
-                        self.shortcutErrorMessage = "该快捷键与「\(otherType.title)」冲突"
+                        self.shortcutErrorMessage = L10n.shortcutConflictError(otherType.title)
                         NSSound.beep()
                         return nil
                     }
@@ -651,7 +734,7 @@ struct SettingsView: View {
         HStack {
             Spacer()
             Button(action: { dismiss() }) {
-                Text("完成")
+                Text(L10n.done)
                     .font(.system(size: 12.5, weight: .medium))
                     .padding(.horizontal, 18)
                     .padding(.vertical, 5)
@@ -741,12 +824,12 @@ struct SettingsView: View {
             case .success(let models):
                 fetchedModels = models
                 if models.isEmpty {
-                    fetchStatusMessage = "未获取到模型列表"
+                    fetchStatusMessage = L10n.noModelsFound
                 } else {
-                    fetchStatusMessage = "成功获取 \(models.count) 个在线模型"
+                    fetchStatusMessage = L10n.fetchSuccess(models.count)
                 }
             case .failure(let err):
-                fetchStatusMessage = "获取失败: \(err.localizedDescription)"
+                fetchStatusMessage = L10n.fetchFailed(err.localizedDescription)
             }
         }
     }
@@ -766,13 +849,14 @@ struct TabButton: View {
                 selectedTab = index
             }
         }) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 11))
                 Text(title)
                     .font(.system(size: 12, weight: selectedTab == index ? .semibold : .regular))
+                    .lineLimit(1)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 6)
             .padding(.vertical, 5)
             .frame(maxWidth: .infinity)
             .background(

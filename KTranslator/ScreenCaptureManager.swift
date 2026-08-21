@@ -42,7 +42,7 @@ class ScreenCaptureManager {
                     guard let imageSource = CGImageSourceCreateWithURL(fileURL as CFURL, nil),
                           let cgImage = CGImageSourceCreateImageAtIndex(imageSource, 0, nil) else {
                         try? FileManager.default.removeItem(atPath: self.tempFilePath)
-                        completion(.failure(NSError(domain: "ScreenCaptureManager", code: 500, userInfo: [NSLocalizedDescriptionKey: "无法读取截图文件"])))
+                        completion(.failure(NSError(domain: "ScreenCaptureManager", code: 500, userInfo: [NSLocalizedDescriptionKey: L10n.screenshotReadError])))
                         return
                     }
                     

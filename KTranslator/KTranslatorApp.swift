@@ -8,17 +8,18 @@ import SwiftUI
 @main
 struct KTranslatorApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @ObservedObject private var langManager = LanguageManager.shared
     @ObservedObject private var hotkeyManager = HotkeyManager.shared
     
     var body: some Scene {
         MenuBarExtra("KTranslator", systemImage: "character.bubble") {
-            Button("显示翻译界面 (\(hotkeyManager.inputShortcut.displayString))") {
+            Button(L10n.menuShowWindow(hotkeyManager.inputShortcut.displayString)) {
                 activateAndShowMainWindow()
             }
             
             Divider()
             
-            Button("划词翻译 (\(hotkeyManager.selectionShortcut.displayString))") {
+            Button(L10n.menuSelectionTranslate(hotkeyManager.selectionShortcut.displayString)) {
                 WindowManager.shared.recordPreviousApp()
                 activateAndShowMainWindow()
                 SelectionManager.shared.getSelectedText { text in
@@ -27,7 +28,7 @@ struct KTranslatorApp: App {
                     }
                 }
             }
-            Button("截图 OCR 翻译 (\(hotkeyManager.ocrShortcut.displayString))") {
+            Button(L10n.menuOCRTranslate(hotkeyManager.ocrShortcut.displayString)) {
                 WindowManager.shared.recordPreviousApp()
                 WindowManager.shared.hideMainWindow()
                 ScreenCaptureManager.shared.startCropAndOCR { result in
@@ -42,7 +43,7 @@ struct KTranslatorApp: App {
             
             Divider()
             
-            Button("退出 KTranslator") {
+            Button(L10n.menuQuit) {
                 NSApplication.shared.terminate(nil)
             }
         }

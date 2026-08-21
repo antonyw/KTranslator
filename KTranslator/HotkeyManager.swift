@@ -213,18 +213,20 @@ enum ShortcutType: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     
     var title: String {
+        let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .selection: return "划词翻译"
-        case .ocr: return "截图 OCR 翻译"
-        case .input: return "呼出 / 隐藏翻译窗口"
+        case .selection: return isZh ? "划词翻译" : "Selection Translation"
+        case .ocr: return isZh ? "截图 OCR 翻译" : "OCR Screenshot Translation"
+        case .input: return isZh ? "呼出 / 隐藏翻译窗口" : "Toggle Translation Window"
         }
     }
     
     var description: String {
+        let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .selection: return "选中任意软件中的文本后直接翻译"
-        case .ocr: return "框选屏幕区域进行 OCR 识别与翻译"
-        case .input: return "随时呼出主窗口进行输入翻译"
+        case .selection: return isZh ? "选中任意软件中的文本后直接翻译" : "Translate selected text from any app"
+        case .ocr: return isZh ? "框选屏幕区域进行 OCR 识别与翻译" : "Capture screen area for OCR recognition and translation"
+        case .input: return isZh ? "随时呼出主窗口进行输入翻译" : "Toggle main window for quick translation"
         }
     }
     

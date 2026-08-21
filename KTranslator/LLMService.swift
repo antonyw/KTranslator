@@ -61,7 +61,7 @@ class LLMService {
     /// Fetches available model IDs from an OpenAI-compatible /models endpoint
     func fetchModels(baseURLString: String, apiKey: String, completion: @escaping (Result<[String], Error>) -> Void) {
         guard let url = buildModelsEndpointURL(baseURLString: baseURLString) else {
-            completion(.failure(NSError(domain: "LLMService", code: 400, userInfo: [NSLocalizedDescriptionKey: "无效的 Base URL"])))
+            completion(.failure(NSError(domain: "LLMService", code: 400, userInfo: [NSLocalizedDescriptionKey: L10n.invalidBaseURL])))
             return
         }
         
@@ -84,7 +84,7 @@ class LLMService {
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let dataArray = json["data"] as? [[String: Any]] else {
                 DispatchQueue.main.async {
-                    completion(.failure(NSError(domain: "LLMService", code: 400, userInfo: [NSLocalizedDescriptionKey: "无法解析模型列表，请确认 API Key 和 Base URL"])))
+                    completion(.failure(NSError(domain: "LLMService", code: 400, userInfo: [NSLocalizedDescriptionKey: L10n.parseModelsError])))
                 }
                 return
             }

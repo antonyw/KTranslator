@@ -37,64 +37,66 @@ enum Language: String, CaseIterable, Identifiable, Codable {
     var id: String { self.rawValue }
     
     var displayName: String {
+        let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .auto: return "自动检测 (Auto)"
-        case .zh: return "简体中文"
-        case .en: return "英语 (English)"
-        case .ja: return "日语 (日本語)"
-        case .ko: return "韩语 (한국어)"
-        case .fr: return "法语 (Français)"
-        case .de: return "德语 (Deutsch)"
-        case .es: return "西班牙语 (Español)"
-        case .ru: return "俄语 (Русский)"
-        case .pt: return "葡萄牙语 (Português)"
-        case .it: return "意大利语 (Italiano)"
-        case .nl: return "荷兰语 (Nederlands)"
-        case .ar: return "阿拉伯语 (العربية)"
-        case .vi: return "越南语 (Tiếng Việt)"
-        case .th: return "泰语 (ไทย)"
-        case .tr: return "土耳其语 (Türkçe)"
-        case .pl: return "波兰语 (Polski)"
-        case .id: return "印尼语 (Bahasa Indonesia)"
-        case .ms: return "马来语 (Bahasa Melayu)"
-        case .hi: return "印地语 (हिन्दी)"
-        case .uk: return "乌克兰语 (Українська)"
-        case .cs: return "捷克语 (Čeština)"
-        case .el: return "希腊语 (Ελληνικά)"
-        case .sv: return "瑞典语 (Svenska)"
-        case .ro: return "罗马尼亚语 (Română)"
-        case .hu: return "匈牙利语 (Magyar)"
+        case .auto: return isZh ? "自动检测 (Auto)" : "Auto Detect"
+        case .zh: return isZh ? "简体中文" : "Chinese (Simplified)"
+        case .en: return isZh ? "英语 (English)" : "English"
+        case .ja: return isZh ? "日语 (日本語)" : "Japanese (日本語)"
+        case .ko: return isZh ? "韩语 (한국어)" : "Korean (한국어)"
+        case .fr: return isZh ? "法语 (Français)" : "French (Français)"
+        case .de: return isZh ? "德语 (Deutsch)" : "German (Deutsch)"
+        case .es: return isZh ? "西班牙语 (Español)" : "Spanish (Español)"
+        case .ru: return isZh ? "俄语 (Русский)" : "Russian (Русский)"
+        case .pt: return isZh ? "葡萄牙语 (Português)" : "Portuguese (Português)"
+        case .it: return isZh ? "意大利语 (Italiano)" : "Italian (Italiano)"
+        case .nl: return isZh ? "荷兰语 (Nederlands)" : "Dutch (Nederlands)"
+        case .ar: return isZh ? "阿拉伯语 (العربية)" : "Arabic (العربية)"
+        case .vi: return isZh ? "越南语 (Tiếng Việt)" : "Vietnamese (Tiếng Việt)"
+        case .th: return isZh ? "泰语 (ไทย)" : "Thai (ไทย)"
+        case .tr: return isZh ? "土耳其语 (Türkçe)" : "Turkish (Türkçe)"
+        case .pl: return isZh ? "波兰语 (Polski)" : "Polish (Polski)"
+        case .id: return isZh ? "印尼语 (Bahasa Indonesia)" : "Indonesian (Bahasa Indonesia)"
+        case .ms: return isZh ? "马来语 (Bahasa Melayu)" : "Malay (Bahasa Melayu)"
+        case .hi: return isZh ? "印地语 (हिन्दी)" : "Hindi (हिन्दी)"
+        case .uk: return isZh ? "乌克兰语 (Українська)" : "Ukrainian (Українська)"
+        case .cs: return isZh ? "捷克语 (Čeština)" : "Czech (Čeština)"
+        case .el: return isZh ? "希腊语 (Ελληνικά)" : "Greek (Ελληνικά)"
+        case .sv: return isZh ? "瑞典语 (Svenska)" : "Swedish (Svenska)"
+        case .ro: return isZh ? "罗马尼亚语 (Română)" : "Romanian (Română)"
+        case .hu: return isZh ? "匈牙利语 (Magyar)" : "Hungarian (Magyar)"
         }
     }
     
     var shortName: String {
+        let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .auto: return "自动"
-        case .zh: return "中文"
-        case .en: return "英语"
-        case .ja: return "日语"
-        case .ko: return "韩语"
-        case .fr: return "法语"
-        case .de: return "德语"
-        case .es: return "西班牙语"
-        case .ru: return "俄语"
-        case .pt: return "葡萄牙语"
-        case .it: return "意大利语"
-        case .nl: return "荷兰语"
-        case .ar: return "阿拉伯语"
-        case .vi: return "越南语"
-        case .th: return "泰语"
-        case .tr: return "土耳其语"
-        case .pl: return "波兰语"
-        case .id: return "印尼语"
-        case .ms: return "马来语"
-        case .hi: return "印地语"
-        case .uk: return "乌克兰语"
-        case .cs: return "捷克语"
-        case .el: return "希腊语"
-        case .sv: return "瑞典语"
-        case .ro: return "罗马尼亚语"
-        case .hu: return "匈牙利语"
+        case .auto: return isZh ? "自动" : "Auto"
+        case .zh: return isZh ? "中文" : "Chinese"
+        case .en: return isZh ? "英语" : "English"
+        case .ja: return isZh ? "日语" : "Japanese"
+        case .ko: return isZh ? "韩语" : "Korean"
+        case .fr: return isZh ? "法语" : "French"
+        case .de: return isZh ? "德语" : "German"
+        case .es: return isZh ? "西班牙语" : "Spanish"
+        case .ru: return isZh ? "俄语" : "Russian"
+        case .pt: return isZh ? "葡萄牙语" : "Portuguese"
+        case .it: return isZh ? "意大利语" : "Italian"
+        case .nl: return isZh ? "荷兰语" : "Dutch"
+        case .ar: return isZh ? "阿拉伯语" : "Arabic"
+        case .vi: return isZh ? "越南语" : "Vietnamese"
+        case .th: return isZh ? "泰语" : "Thai"
+        case .tr: return isZh ? "土耳其语" : "Turkish"
+        case .pl: return isZh ? "波兰语" : "Polish"
+        case .id: return isZh ? "印尼语" : "Indonesian"
+        case .ms: return isZh ? "马来语" : "Malay"
+        case .hi: return isZh ? "印地语" : "Hindi"
+        case .uk: return isZh ? "乌克兰语" : "Ukrainian"
+        case .cs: return isZh ? "捷克语" : "Czech"
+        case .el: return isZh ? "希腊语" : "Greek"
+        case .sv: return isZh ? "瑞典语" : "Swedish"
+        case .ro: return isZh ? "罗马尼亚语" : "Romanian"
+        case .hu: return isZh ? "匈牙利语" : "Hungarian"
         }
     }
     
@@ -174,6 +176,17 @@ enum PromptMode: String, CaseIterable, Identifiable, Codable {
     
     var id: String { self.rawValue }
     
+    var title: String {
+        let isZh = LanguageManager.shared.isChinese
+        switch self {
+        case .translate: return isZh ? "翻译" : "Translation"
+        case .polish: return isZh ? "润色" : "Polish"
+        case .summarize: return isZh ? "总结" : "Summary"
+        case .codeComment: return isZh ? "代码注释" : "Code Comment"
+        case .custom: return isZh ? "自定义" : "Custom"
+        }
+    }
+    
     var iconName: String {
         switch self {
         case .translate: return "character.bubble"
@@ -208,18 +221,20 @@ enum OCRLineBreakMode: String, CaseIterable, Identifiable, Codable {
     var id: String { self.rawValue }
     
     var title: String {
+        let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .smart: return "智能合并（推荐）"
-        case .preserve: return "保留原始换行"
-        case .mergeAll: return "全部合并为单行"
+        case .smart: return isZh ? "智能合并（推荐）" : "Smart Merge (Recommended)"
+        case .preserve: return isZh ? "保留原始换行" : "Preserve Line Breaks"
+        case .mergeAll: return isZh ? "全部合并为单行" : "Merge to Single Line"
         }
     }
     
     var description: String {
+        let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .smart: return "自动识别并去除排版软折行，同时保留列表项与真实段落"
-        case .preserve: return "完全保持 OCR 识别出的换行，适合代码、表格或诗歌"
-        case .mergeAll: return "将所有换行统一合并为连续文本"
+        case .smart: return isZh ? "自动识别并去除排版软折行，同时保留列表项与真实段落" : "Automatically detect and remove soft line breaks while preserving lists and genuine paragraphs"
+        case .preserve: return isZh ? "完全保持 OCR 识别出的换行，适合代码、表格或诗歌" : "Completely preserve line breaks recognized by OCR, suitable for code, tables, or poetry"
+        case .mergeAll: return isZh ? "将所有换行统一合并为连续文本" : "Merge all line breaks into continuous text"
         }
     }
 }
@@ -242,4 +257,5 @@ struct TokenUsage: Codable, Equatable {
 
 extension Notification.Name {
     static let updateSourceTextNotification = Notification.Name("updateSourceTextNotification")
+    static let focusAndSelectSourceTextNotification = Notification.Name("focusAndSelectSourceTextNotification")
 }

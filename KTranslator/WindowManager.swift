@@ -10,7 +10,7 @@ import SwiftUI
 public final class WindowManager: NSObject, NSWindowDelegate {
     public static let shared = WindowManager()
     
-    private var mainWindow: NSPanel?
+    private(set) public var mainWindow: NSPanel?
     private(set) public var isPinned: Bool = false
     
     /// Tracks the previously active application to restore focus when closing KTranslator window
@@ -164,6 +164,11 @@ public final class WindowManager: NSObject, NSWindowDelegate {
             NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
         }
         NSApp.activate(ignoringOtherApps: true)
+        
+        // 7. Focus input text and select all existing text for quick replacement/deletion
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .focusAndSelectSourceTextNotification, object: nil)
+        }
     }
     
     /// Centers the window on the screen containing the mouse cursor

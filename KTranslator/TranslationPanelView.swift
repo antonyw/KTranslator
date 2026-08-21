@@ -7,6 +7,9 @@ import SwiftUI
 import AppKit
 
 struct TranslationPanelView: View {
+    @ObservedObject private var langManager = LanguageManager.shared
+    @ObservedObject private var hotkeyManager = HotkeyManager.shared
+    
     @AppStorage("providerName") private var providerName: String = "DeepSeek"
     @AppStorage("baseURL") private var baseURL: String = "https://api.deepseek.com"
     @AppStorage("apiKey") private var apiKey: String = ""
@@ -87,9 +90,9 @@ struct TranslationPanelView: View {
                     ForEach(Language.allCases) { lang in
                         if lang == .auto {
                             if let detected = detectedLanguage {
-                                Text("自动检测 (\(detected.shortName))").tag(lang)
+                                Text(L10n.autoDetectWithLang(detected.shortName)).tag(lang)
                             } else {
-                                Text("自动检测").tag(lang)
+                                Text(L10n.autoDetect).tag(lang)
                             }
                         } else {
                             Text(lang.displayName).tag(lang)
@@ -99,7 +102,7 @@ struct TranslationPanelView: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(width: 136)
-                .id("\(sourceLanguage.id)-\(detectedLanguage?.id ?? "none")")
+                .id("\(sourceLanguage.id)-\(detectedLanguage?.id ?? "none")-\(langManager.currentLanguage.rawValue)")
                 
                 Button(action: swapLanguages) {
                     Image(systemName: "arrow.left.arrow.right")
@@ -110,7 +113,7 @@ struct TranslationPanelView: View {
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("切换语言")
+                .help(L10n.swapLanguages)
                 
                 Picker("", selection: $targetLanguage) {
                     ForEach(Language.allCases.filter { $0 != .auto }) { lang in
@@ -120,6 +123,7 @@ struct TranslationPanelView: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(width: 95)
+                .id("\(targetLanguage.id)-\(langManager.currentLanguage.rawValue)")
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 3)
@@ -133,14 +137,14 @@ struct TranslationPanelView: View {
                 // 1. OCR Button
                 HeaderActionButton(
                     icon: "viewfinder",
-                    tooltip: "截图 OCR 识别翻译 (⌥ + S)",
+                    tooltip: L10n.ocrTooltip(hotkeyManager.ocrShortcut.displayString),
                     action: triggerOCR
                 )
                 
                 // 2. Pin Toggle
                 HeaderActionButton(
                     icon: isPinned ? "pin.fill" : "pin",
-                    tooltip: isPinned ? "取消窗口固定" : "固定窗口在最前",
+                    tooltip: isPinned ? L10n.unpinWindow : L10n.pinWindow,
                     isActive: isPinned,
                     action: {
                         isPinned.toggle()
@@ -151,7 +155,7 @@ struct TranslationPanelView: View {
                 // 3. Settings Button
                 HeaderActionButton(
                     icon: "gearshape",
-                    tooltip: "偏好设置",
+                    tooltip: L10n.preferences,
                     action: { showSettings = true }
                 )
             }
@@ -164,7 +168,7 @@ struct TranslationPanelView: View {
     private var sourceCard: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text("原文")
+                Text(L10n.source)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.secondary)
                 
@@ -174,13 +178,13 @@ struct TranslationPanelView: View {
                     HStack(spacing: 4) {
                         CardIconButton(
                             icon: "doc.on.doc",
-                            tooltip: "复制原文",
+                            tooltip: L10n.copySource,
                             action: { copyToClipboard(sourceText) }
                         )
                         
                         CardIconButton(
                             icon: "xmark.circle.fill",
-                            tooltip: "清空",
+                            tooltip: L10n.clear,
                             action: { sourceText = "" }
                         )
                     }
@@ -192,7 +196,7 @@ struct TranslationPanelView: View {
                     .frame(minHeight: 80, maxHeight: 150)
                 
                 if sourceText.isEmpty {
-                    Text("在此输入文本（Enter 翻译，Shift+Enter 换行）...")
+                    Text(L10n.sourcePlaceholder)
                         .font(.system(size: 13))
                         .foregroundColor(Color(NSColor.placeholderTextColor))
                         .padding(.horizontal, 2)
@@ -219,12 +223,12 @@ struct TranslationPanelView: View {
                     if isTranslating {
                         ProgressView()
                             .controlSize(.small)
-                        Text("翻译中...")
+                        Text(L10n.translating)
                             .font(.system(size: 12, weight: .medium))
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 11, weight: .medium))
-                        Text("翻译")
+                        Text(L10n.translate)
                             .font(.system(size: 12, weight: .medium))
                     }
                 }
@@ -242,7 +246,7 @@ struct TranslationPanelView: View {
                 .shadow(color: Color.accentColor.opacity(0.2), radius: 3, x: 0, y: 1.5)
             }
             .buttonStyle(.plain)
-            .help("翻译 (Enter)")
+            .help(L10n.translateHelp)
             .disabled(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isTranslating)
             .opacity(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1.0)
             Spacer()
@@ -254,7 +258,7 @@ struct TranslationPanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 HStack(spacing: 6) {
-                    Text(currentMode == .translate ? "译文" : currentMode.rawValue)
+                    Text(currentMode == .translate ? L10n.translation : currentMode.title)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.secondary)
                     
@@ -274,13 +278,13 @@ struct TranslationPanelView: View {
                     HStack(spacing: 4) {
                         CardIconButton(
                             icon: "doc.on.doc",
-                            tooltip: "复制译文",
+                            tooltip: L10n.copyTranslation,
                             action: { copyToClipboard(translatedText) }
                         )
                         
                         CardIconButton(
                             icon: "arrow.clockwise",
-                            tooltip: "重新翻译",
+                            tooltip: L10n.retryTranslation,
                             action: triggerTranslate
                         )
                     }
@@ -296,13 +300,13 @@ struct TranslationPanelView: View {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("AI 正在思考并翻译中...")
+                    Text(L10n.aiTranslating)
                         .font(.system(size: 12.5))
                         .foregroundColor(.secondary)
                 }
                 .padding(.vertical, 16)
             } else if translatedText.isEmpty {
-                Text("翻译结果将在此显示")
+                Text(L10n.resultPlaceholder)
                     .font(.system(size: 12.5))
                     .foregroundColor(.secondary.opacity(0.5))
                     .padding(.vertical, 16)
@@ -324,7 +328,7 @@ struct TranslationPanelView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "cpu")
                             .font(.system(size: 9.5))
-                        Text("共计: \(usage.totalTokens) \(usage.totalTokens == 1 ? "token" : "tokens")")
+                        Text(L10n.totalTokens(usage.totalTokens))
                             .font(.system(size: 10.5))
                     }
                     .foregroundColor(.secondary.opacity(0.75))
@@ -404,7 +408,7 @@ struct TranslationPanelView: View {
                     let nsErr = error as NSError
                     if nsErr.code != NSURLErrorCancelled {
                         if self.translatedText.isEmpty {
-                            self.errorMessage = "翻译请求失败: \(error.localizedDescription)"
+                            self.errorMessage = L10n.translationError(error.localizedDescription)
                         }
                     }
                 }
@@ -413,7 +417,7 @@ struct TranslationPanelView: View {
         
         if task == nil {
             self.isTranslating = false
-            self.errorMessage = "翻译请求失败: 无效的 Base URL 配置"
+            self.errorMessage = L10n.invalidBaseURLError
         } else {
             self.activeTask = task
         }
@@ -440,7 +444,7 @@ struct TranslationPanelView: View {
                     }
                 }
             case .failure(let error):
-                self.errorMessage = "OCR 识别失败: \(error.localizedDescription)"
+                self.errorMessage = L10n.ocrError(error.localizedDescription)
             }
         }
     }
@@ -553,12 +557,20 @@ struct SourceTextView: NSViewRepresentable {
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         
+        context.coordinator.textView = textView
         scrollView.documentView = textView
+        
+        DispatchQueue.main.async {
+            context.coordinator.focusAndSelectAll()
+        }
+        
         return scrollView
     }
     
     func updateNSView(_ nsView: NSScrollView, context: Context) {
         guard let textView = nsView.documentView as? CustomNSTextView else { return }
+        context.coordinator.parent = self
+        context.coordinator.textView = textView
         if textView.string != text {
             let oldRanges = textView.selectedRanges
             textView.string = text
@@ -576,9 +588,56 @@ struct SourceTextView: NSViewRepresentable {
     
     class Coordinator: NSObject, NSTextViewDelegate {
         var parent: SourceTextView
+        weak var textView: CustomNSTextView?
         
         init(_ parent: SourceTextView) {
             self.parent = parent
+            super.init()
+            
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handleFocusAndSelect),
+                name: .focusAndSelectSourceTextNotification,
+                object: nil
+            )
+            
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handleWindowDidBecomeKey(_:)),
+                name: NSWindow.didBecomeKeyNotification,
+                object: nil
+            )
+        }
+        
+        deinit {
+            NotificationCenter.default.removeObserver(self)
+        }
+        
+        @objc private func handleFocusAndSelect() {
+            focusAndSelectAll()
+        }
+        
+        @objc private func handleWindowDidBecomeKey(_ notification: Notification) {
+            guard let window = notification.object as? NSWindow,
+                  let tv = textView,
+                  tv.window == window else {
+                return
+            }
+            focusAndSelectAll()
+        }
+        
+        func focusAndSelectAll() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let textView = self.textView else { return }
+                guard let window = textView.window ?? WindowManager.shared.mainWindow ?? NSApp.mainWindow else { return }
+                
+                window.makeFirstResponder(textView)
+                if !textView.string.isEmpty {
+                    textView.selectAll(nil)
+                } else {
+                    textView.setSelectedRange(NSRange(location: 0, length: 0))
+                }
+            }
         }
         
         func textDidChange(_ notification: Notification) {
