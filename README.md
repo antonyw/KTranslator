@@ -1,33 +1,35 @@
 # KTranslator - 超轻量级 macOS 大模型翻译器 🚀
 
+[简体中文](#ktranslator---超轻量级-macos-大模型翻译器-) | [English](#-ktranslator---ultra-lightweight-macos-ai-translator-)
+
 [![Language](https://img.shields.io/badge/Language-Swift-orange.svg)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-macOS%2013.0%2B-blue.svg)](https://apple.com/macos)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-KTranslator 是一款专为 macOS 打造的极简、轻量级翻译软件。软件以市面上主流的大模型（LLM）作为核心翻译引擎，采用 Native Swift / SwiftUI 开发，追求极致的响应速度与极低资源占用。
+KTranslator 是一款专为 macOS 打造的极简、轻量、高响应速度的 AI 翻译工具。采用原生 Swift / SwiftUI 开发，以主流大语言模型（LLM）与 Apple 原生 Vision 离线 OCR 为核心，追求极致的交互体验与极低资源占用。
 
 ---
 
 ## ✨ 核心功能
 
-- 🔤 **划词翻译**：支持全局快捷键选中任何软件中的文本进行翻译，面板默认跟随鼠标光标位置弹出。
-- 📸 **截图 OCR 翻译**：支持全局快捷键框选屏幕任意区域，基于 macOS 原生 Vision 框架进行离线文字识别并翻译，速度极快且隐私安全。
-- ⌨️ **输入框翻译**：支持全局快捷键呼出极简输入面板，支持自主输入/粘贴文本翻译。
-- 📌 **窗口智能控制**：支持置顶（Pin）模式，非置顶状态下失去焦点或按 `ESC` 键自动隐藏。
-- 🤖 **主流大模型接入**：支持 OpenAI、DeepSeek、Claude、Gemini、Ollama（本地大模型）及任何 OpenAI 标准兼容接口。
-- ⚡ **流式打字机渲染**：支持 SSE（Server-Sent Events）打字机流式实时渲染翻译结果与 Token 实时统计。
-- 🌐 **智能语言方向检测**：默认"英翻中 / 中翻英"（检测到中文自动翻译为英文，其他自动翻译为中文），支持手动切换目标语言。
-- 🔊 **原生语音朗读 (TTS)**：基于 AVFoundation 实现原文与译文的原生语音朗读。
-- 🎨 **现代 macOS 磨砂视觉**：采用 SwiftUI + macOS 原生磨砂玻璃（Material）视觉风格，完美适配浅色与深色模式。
-- 🔗 **效率联动**：支持 URL Scheme 外部调用（与 Raycast / Alfred 等效率神器无缝联动）。
+- 🔤 **全局划词翻译**：默认快捷键 `⌥ + A`（支持自定义录制），选中任意软件中的文本后直接呼出翻译。
+- 📸 **截图 OCR 智能翻译**：默认快捷键 `⌥ + S`（支持自定义录制），基于 macOS 原生 Vision 框架进行离线文字识别，内置智能排版分析（自动处理排版软折行、英文断词连字符修复、中英文混排间距优化与代码列表保护）。
+- ⌨️ **输入翻译与窗口呼出**：默认快捷键 `⌥ + Z`（支持自定义录制），随时呼出主窗口进行输入翻译（Enter 翻译，Shift/Option+Enter 换行）。
+- 🌐 **双语界面支持**：UI 界面完美支持**简体中文**与 **English**，默认跟随 macOS 系统语言，亦可在偏好设置中自由切换。
+- 🤖 **海量大模型预设与自定义接入**：内置 DeepSeek, OpenAI, Claude, Google Gemini, xAI (Grok), Mistral, OpenRouter, Groq, 硅基流动 (SiliconFlow), 通义千问 (阿里云), Kimi (月之暗面), 智谱 GLM, 字节豆包 (火山引擎), 零一万物 (Yi), 阶跃星辰 (StepFun) 等主流服务商预设，支持一键在线拉取可用模型列表，兼容所有 OpenAI 标准接口。
+- ⚡ **极速流式渲染**：基于 SSE（Server-Sent Events）毫秒级打字机流式输出并实时统计 Token 消耗。
+- 🔍 **智能语种识别**：基于 Apple NaturalLanguage 框架智能检测语种，支持中英互译及 20+ 种主流语言自动识别。
+- 📝 **自定义 Prompt 提示词**：支持自定义 System Prompt，轻松实现学术润色、代码注释、文本摘要等多样化场景。
+- 📌 **现代原生交互**：原生磨砂玻璃（Material）视觉风格，完美适配深浅色模式，支持窗口置顶、ESC 一键隐藏与原活动窗口焦点还原。
 
 ---
 
-## 📥 安装与使用
+## 📥 下载与安装
 
-1. 前往本项目 [Releases 页面](../../releases) 下载最新的 `KTranslator.zip`。
+1. 前往本项目 [Releases 页面](../../releases) 下载最新版本的 `KTranslator.zip` 或 `KTranslator.dmg`。
 2. 解压并将 `KTranslator.app` 拖入 **“应用程序 (Applications)”** 文件夹。
-3. 双击 `KTranslator.app` 即可直接运行使用。
+3. 双击 `KTranslator.app` 即可开始使用。
+   > 首次使用划词与截图翻译功能时，请在系统「设置 > 隐私与安全性 > 辅助功能与屏幕录制」中授予权限。
 
 ---
 
@@ -46,17 +48,76 @@ KTranslator 是一款专为 macOS 打造的极简、轻量级翻译软件。软�
 2. 在 Xcode 中打开 `KTranslator.xcodeproj`。
 3. 选择 Target 为 `KTranslator`，按 `Cmd + R` 即可编译并运行应用。
 
-### 本地一键打包 ZIP
-直接在终端运行打包命令：
+### 一键打包 DMG / ZIP
+直接运行项目根目录下的打包脚本：
 ```bash
-xcodebuild -project KTranslator.xcodeproj -scheme KTranslator -configuration Release -derivedDataPath ./build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
-codesign --force --deep --sign - ./build/Build/Products/Release/KTranslator.app
-ditto -c -k --sequesterRsrc --keepParent ./build/Build/Products/Release/KTranslator.app KTranslator.zip
+./build_dmg.sh
 ```
-运行完成后将在当前目录生成 `KTranslator.zip`。
 
 ---
 
-## 📄 开源许可
+<br/>
 
-本项目基于 [MIT License](LICENSE) 协议开源。
+---
+
+# 🌐 KTranslator - Ultra-Lightweight macOS AI Translator 🚀
+
+[简体中文](#ktranslator---超轻量级-macos-大模型翻译器-) | [English](#-ktranslator---ultra-lightweight-macos-ai-translator-)
+
+[![Language](https://img.shields.io/badge/Language-Swift-orange.svg)](https://swift.org)
+[![Platform](https://img.shields.io/badge/Platform-macOS%2013.0%2B-blue.svg)](https://apple.com/macos)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+KTranslator is a minimalist, ultra-fast, and native macOS translation tool powered by modern Large Language Models (LLMs) and Apple's native offline Vision OCR engine. Built with pure Swift and SwiftUI for maximum responsiveness and minimal resource footprint.
+
+---
+
+## ✨ Features
+
+- 🔤 **Global Selection Translation**: Default shortcut `⌥ + A` (fully customizable). Translate selected text from any active application instantly.
+- 📸 **OCR Screenshot Translation**: Default shortcut `⌥ + S` (fully customizable). High-precision offline recognition via macOS Vision framework with intelligent typography reconstruction (hyphen repair, soft break removal, CJK spacing, and structured list/code protection).
+- ⌨️ **Quick Input & Window Toggle**: Default shortcut `⌥ + Z` (fully customizable). Toggle the main window anywhere for manual translation (Enter to translate, Shift/Option+Enter for newline).
+- 🌐 **Bilingual UI Support**: Complete native UI support for **English** and **Simplified Chinese**. Follows macOS system language by default with instant in-app manual switching.
+- 🤖 **Rich Provider Presets & Custom LLMs**: Built-in presets for DeepSeek, OpenAI, Claude, Google Gemini, xAI (Grok), Mistral, OpenRouter, Groq, SiliconFlow, Qwen (AliCloud), Moonshot (Kimi), Zhipu GLM, Doubao (Volcengine), 01.AI (Yi), StepFun, and any OpenAI-compatible endpoint. Supports one-click online model fetching.
+- ⚡ **Fast Streaming Output**: SSE (Server-Sent Events) typewriter streaming with real-time token usage display.
+- 🔍 **Smart Language Detection**: Powered by Apple NaturalLanguage framework for automatic language recognition and smart bidirectional target language switching across 20+ languages.
+- 📝 **Custom System Prompts**: Customize System Prompts for academic polishing, code commenting, summarization, and more.
+- 📌 **Native macOS Aesthetics**: Liquid-smooth Material frosted visual styling with Dark/Light mode support, pin-to-top mode, ESC quick dismissal, and smart previous-app focus restoration.
+
+---
+
+## 📥 Installation
+
+1. Go to the [Releases](../../releases) page and download the latest `KTranslator.zip` or `KTranslator.dmg`.
+2. Unzip and drag `KTranslator.app` into your **Applications** folder.
+3. Open `KTranslator.app` to start translating.
+   > When prompted on first launch, grant Accessibility and Screen Recording permissions under macOS **System Settings > Privacy & Security**.
+
+---
+
+## 🛠 Local Build & Development
+
+### Requirements
+- macOS 13.0 (Ventura) or later
+- Xcode 15.0+
+
+### Build Steps
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/antonyw/KTranslator.git
+   cd KTranslator
+   ```
+2. Open `KTranslator.xcodeproj` in Xcode.
+3. Select the `KTranslator` target and press `Cmd + R` to build and run.
+
+### Build DMG / ZIP Package
+Run the build script directly from terminal:
+```bash
+./build_dmg.sh
+```
+
+---
+
+## 📄 License
+
+This project is open-sourced under the [MIT License](LICENSE).
