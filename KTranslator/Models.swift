@@ -258,4 +258,6 @@ struct TokenUsage: Codable, Equatable {
 extension Notification.Name {
     static let updateSourceTextNotification = Notification.Name("updateSourceTextNotification")
     static let focusAndSelectSourceTextNotification = Notification.Name("focusAndSelectSourceTextNotification")
+    static let openSettingsNotification = Notification.Name("openSettingsNotification")
+    static let providerDidChangeNotification = Notification.Name("providerDidChangeNotification")
 }

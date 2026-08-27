@@ -59,10 +59,18 @@ struct TranslationPanelView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openSettingsNotification)) { _ in
+            self.showSettings = true
+        }
         .onReceive(NotificationCenter.default.publisher(for: .updateSourceTextNotification)) { notification in
             if let text = notification.object as? String {
-                self.sourceText = text
-                self.autoDetectAndAdjustLanguage(for: text)
+                let isAppend = (notification.userInfo?["append"] as? Bool) == true
+                if isAppend {
+                    self.appendSourceText(text)
+                } else {
+                    self.sourceText = text
+                }
+                self.autoDetectAndAdjustLanguage(for: self.sourceText)
                 if let autoTranslate = notification.userInfo?["autoTranslate"] as? Bool, autoTranslate {
                     self.triggerTranslate()
                 }
@@ -132,7 +140,7 @@ struct TranslationPanelView: View {
             
             Spacer(minLength: 8)
             
-            // Header Action Buttons (OCR, Pin, Settings)
+            // Header Action Buttons (OCR, Append OCR, Pin, Settings)
             HStack(spacing: 5) {
                 // 1. OCR Button
                 HeaderActionButton(
@@ -141,7 +149,14 @@ struct TranslationPanelView: View {
                     action: triggerOCR
                 )
                 
-                // 2. Pin Toggle
+                // 2. Append OCR Button
+                HeaderActionButton(
+                    icon: "plus.viewfinder",
+                    tooltip: L10n.appendOCRTooltip(hotkeyManager.appendOCRShortcut.displayString),
+                    action: triggerAppendOCR
+                )
+                
+                // 3. Pin Toggle
                 HeaderActionButton(
                     icon: isPinned ? "pin.fill" : "pin",
                     tooltip: isPinned ? L10n.unpinWindow : L10n.pinWindow,
@@ -152,7 +167,7 @@ struct TranslationPanelView: View {
                     }
                 )
                 
-                // 3. Settings Button
+                // 4. Settings Button
                 HeaderActionButton(
                     icon: "gearshape",
                     tooltip: L10n.preferences,
@@ -445,6 +460,44 @@ struct TranslationPanelView: View {
                 }
             case .failure(let error):
                 self.errorMessage = L10n.ocrError(error.localizedDescription)
+            }
+        }
+    }
+    
+    private func triggerAppendOCR() {
+        WindowManager.shared.recordPreviousApp()
+        WindowManager.shared.hideMainWindow()
+        ScreenCaptureManager.shared.startCropAndOCR { result in
+            WindowManager.shared.activateAndShowMainWindow()
+            switch result {
+            case .success(let recognizedText):
+                let trimmed = recognizedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    self.appendSourceText(trimmed)
+                    self.autoDetectAndAdjustLanguage(for: self.sourceText)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                        self.triggerTranslate()
+                    }
+                }
+            case .failure(let error):
+                self.errorMessage = L10n.ocrError(error.localizedDescription)
+            }
+        }
+    }
+    
+    private func appendSourceText(_ newText: String) {
+        let trimmedNew = newText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedNew.isEmpty else { return }
+        
+        let trimmedExisting = self.sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedExisting.isEmpty {
+            self.sourceText = trimmedNew
+        } else {
+            if trimmedExisting.hasSuffix("-") {
+                let withoutHyphen = String(trimmedExisting.dropLast())
+                self.sourceText = withoutHyphen + trimmedNew
+            } else {
+                self.sourceText = trimmedExisting + "\n\n" + trimmedNew
             }
         }
     }

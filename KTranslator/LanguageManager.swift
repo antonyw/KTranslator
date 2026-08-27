@@ -80,11 +80,20 @@ public enum L10n {
     public static func menuShowWindow(_ shortcut: String) -> String {
         isChinese ? "显示翻译界面 (\(shortcut))" : "Show Translation Window (\(shortcut))"
     }
-    public static func menuSelectionTranslate(_ shortcut: String) -> String {
-        isChinese ? "划词翻译 (\(shortcut))" : "Selection Translation (\(shortcut))"
-    }
     public static func menuOCRTranslate(_ shortcut: String) -> String {
         isChinese ? "截图 OCR 翻译 (\(shortcut))" : "OCR Screenshot Translation (\(shortcut))"
+    }
+    public static func menuAppendOCRTranslate(_ shortcut: String) -> String {
+        isChinese ? "追加 OCR 翻译 (\(shortcut))" : "Append OCR Translation (\(shortcut))"
+    }
+    public static var menuModel: String {
+        isChinese ? "模型" : "Model"
+    }
+    public static func menuModelWithCurrent(_ model: String) -> String {
+        isChinese ? "模型: \(model)" : "Model: \(model)"
+    }
+    public static var menuSwitchModel: String {
+        isChinese ? "切换模型" : "Switch Model"
     }
     public static var menuPreferences: String {
         isChinese ? "偏好设置..." : "Preferences..."
@@ -105,6 +114,9 @@ public enum L10n {
     }
     public static func ocrTooltip(_ shortcut: String) -> String {
         isChinese ? "截图 OCR 识别翻译 (\(shortcut))" : "OCR Screenshot Translation (\(shortcut))"
+    }
+    public static func appendOCRTooltip(_ shortcut: String) -> String {
+        isChinese ? "追加截图 OCR 翻译 (\(shortcut))" : "Append OCR Translation (\(shortcut))"
     }
     public static var pinWindow: String {
         isChinese ? "固定窗口在最前" : "Pin Window on Top"
@@ -185,7 +197,7 @@ public enum L10n {
     public static var languageEn: String { isChinese ? "English" : "English" }
     public static var aboutSection: String { isChinese ? "关于 KTranslator" : "About KTranslator" }
     public static var appDescription: String {
-        isChinese ? "轻量、高效的 macOS 原生 AI 划词与 OCR 翻译工具" : "A lightweight, powerful native macOS AI translation & OCR tool"
+        isChinese ? "轻量、高效的 macOS 原生 AI 截图 OCR 与输入翻译工具" : "A lightweight, powerful native macOS AI OCR & translation tool"
     }
     public static var versionLabel: String { isChinese ? "版本" : "Version" }
     
@@ -259,7 +271,7 @@ public enum L10n {
         isChinese ? "点击快捷键按钮即可录制自定义快捷键，支持 ⌥、⌘、⌃、⇧ 等组合；按 Esc 键可取消录制。" : "Click the shortcut button to record custom shortcuts (supports ⌥, ⌘, ⌃, ⇧). Press Esc to cancel."
     }
     public static var shortcutTip2: String {
-        isChinese ? "全局划词与截图功能需要在系统「设置 > 隐私与安全性 > 辅助功能与屏幕录制」中授予权限。" : "Global selection and screenshot features require Accessibility and Screen Recording permissions in macOS System Settings."
+        isChinese ? "截图 OCR 功能需要在系统「设置 > 隐私与安全性 > 屏幕录制」中授予权限。" : "Screenshot OCR feature requires Screen Recording permission in macOS System Settings."
     }
     
     // MARK: - Settings - Bottom

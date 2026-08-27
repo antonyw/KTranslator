@@ -206,22 +206,9 @@ struct SettingsView: View {
                     // Provider Picker
                     SettingsRow(label: L10n.providerPreset) {
                         Picker("", selection: $providerName) {
-                            Text("DeepSeek").tag("DeepSeek")
-                            Text("OpenAI").tag("OpenAI")
-                            Text("Claude (Anthropic)").tag("Claude")
-                            Text("Google Gemini").tag("Gemini")
-                            Text("xAI (Grok)").tag("xAI")
-                            Text("Mistral AI").tag("Mistral")
-                            Text("OpenRouter").tag("OpenRouter")
-                            Text("Groq").tag("Groq")
-                            Text(langManager.isChinese ? "硅基流动 (SiliconFlow)" : "SiliconFlow").tag("SiliconFlow")
-                            Text(langManager.isChinese ? "通义千问 (阿里云)" : "Qwen (Alibaba Cloud)").tag("Qwen")
-                            Text(langManager.isChinese ? "Kimi (月之暗面)" : "Kimi (Moonshot)").tag("Moonshot")
-                            Text(langManager.isChinese ? "智谱 GLM" : "Zhipu GLM").tag("Zhipu")
-                            Text(langManager.isChinese ? "字节豆包 (火山引擎)" : "Doubao (Volcengine)").tag("Doubao")
-                            Text(langManager.isChinese ? "零一万物 (Yi)" : "01.AI (Yi)").tag("Yi")
-                            Text(langManager.isChinese ? "阶跃星辰 (StepFun)" : "StepFun").tag("StepFun")
-                            Text(langManager.isChinese ? "自定义 (OpenAI 兼容)" : "Custom (OpenAI Compatible)").tag("Custom")
+                            ForEach(LLMProviderPreset.allPresets) { preset in
+                                Text(preset.displayName).tag(preset.id)
+                            }
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)
@@ -236,6 +223,7 @@ struct SettingsView: View {
                             .textFieldStyle(.roundedBorder)
                             .onChange(of: baseURL) { _, newValue in
                                 UserDefaults.standard.set(newValue, forKey: "baseURL_\(providerName)")
+                                LLMProviderManager.shared.refresh()
                             }
                     }
                     
@@ -245,6 +233,7 @@ struct SettingsView: View {
                             .textFieldStyle(.roundedBorder)
                             .onChange(of: apiKey) { _, newValue in
                                 UserDefaults.standard.set(newValue, forKey: "apiKey_\(providerName)")
+                                LLMProviderManager.shared.refresh()
                             }
                     }
                     
@@ -257,6 +246,7 @@ struct SettingsView: View {
                                         .textFieldStyle(.roundedBorder)
                                         .onChange(of: modelName) { _, newValue in
                                             UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
+                                            LLMProviderManager.shared.refresh()
                                         }
                                 } else {
                                     Picker("", selection: $modelName) {
@@ -271,6 +261,7 @@ struct SettingsView: View {
                                     .pickerStyle(.menu)
                                     .onChange(of: modelName) { _, newValue in
                                         UserDefaults.standard.set(newValue, forKey: "modelName_\(providerName)")
+                                        LLMProviderManager.shared.refresh()
                                     }
                                 }
                                 
@@ -493,9 +484,9 @@ struct SettingsView: View {
                 }
                 
                 VStack(spacing: 8) {
-                    shortcutRow(type: .selection)
-                    Divider().opacity(0.15)
                     shortcutRow(type: .ocr)
+                    Divider().opacity(0.15)
+                    shortcutRow(type: .appendOCR)
                     Divider().opacity(0.15)
                     shortcutRow(type: .input)
                 }
@@ -757,6 +748,7 @@ struct SettingsView: View {
             UserDefaults.standard.set(modelName, forKey: "modelName_\(providerName)")
             UserDefaults.standard.set(baseURL, forKey: "baseURL_\(providerName)")
         }
+        LLMProviderManager.shared.refresh()
     }
     
     private func switchProvider(from oldProvider: String, to newProvider: String) {
@@ -771,47 +763,19 @@ struct SettingsView: View {
         fetchStatusMessage = nil
         
         // 2. 加载新服务商配置
+        let preset = LLMProviderManager.shared.preset(for: newProvider)
         apiKey = UserDefaults.standard.string(forKey: "apiKey_\(newProvider)") ?? ""
-        modelName = UserDefaults.standard.string(forKey: "modelName_\(newProvider)") ?? ""
+        
+        let savedModel = UserDefaults.standard.string(forKey: "modelName_\(newProvider)") ?? ""
+        modelName = savedModel.isEmpty ? (preset?.defaultModel ?? "") : savedModel
         
         if let savedURL = UserDefaults.standard.string(forKey: "baseURL_\(newProvider)"), !savedURL.isEmpty {
             baseURL = savedURL
         } else {
-            switch newProvider {
-            case "DeepSeek":
-                baseURL = "https://api.deepseek.com"
-            case "OpenAI":
-                baseURL = "https://api.openai.com/v1"
-            case "Claude":
-                baseURL = "https://api.anthropic.com/v1"
-            case "Gemini":
-                baseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
-            case "xAI":
-                baseURL = "https://api.x.ai/v1"
-            case "Mistral":
-                baseURL = "https://api.mistral.ai/v1"
-            case "OpenRouter":
-                baseURL = "https://openrouter.ai/api/v1"
-            case "Groq":
-                baseURL = "https://api.groq.com/openai/v1"
-            case "SiliconFlow":
-                baseURL = "https://api.siliconflow.cn/v1"
-            case "Qwen":
-                baseURL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-            case "Moonshot":
-                baseURL = "https://api.moonshot.cn/v1"
-            case "Zhipu":
-                baseURL = "https://open.bigmodel.cn/api/paas/v4"
-            case "Doubao":
-                baseURL = "https://ark.cn-beijing.volces.com/api/v3"
-            case "Yi":
-                baseURL = "https://api.lingyiwanwu.com/v1"
-            case "StepFun":
-                baseURL = "https://api.stepfun.com/v1"
-            default:
-                break
-            }
+            baseURL = preset?.defaultBaseURL ?? ""
         }
+        
+        LLMProviderManager.shared.refresh()
     }
     
     private func fetchAvailableModels() {

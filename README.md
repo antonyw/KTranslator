@@ -12,7 +12,6 @@ KTranslator 是一款专为 macOS 打造的极简、轻量、高响应速度的 
 
 ## ✨ 核心功能
 
-- 🔤 **全局划词翻译**：默认快捷键 `⌥ + A`（支持自定义录制），选中任意软件中的文本后直接呼出翻译。
 - 📸 **截图 OCR 智能翻译**：默认快捷键 `⌥ + S`（支持自定义录制），基于 macOS 原生 Vision 框架进行离线文字识别，内置智能排版分析（自动处理排版软折行、英文断词连字符修复、中英文混排间距优化与代码列表保护）。
 - ⌨️ **输入翻译与窗口呼出**：默认快捷键 `⌥ + Z`（支持自定义录制），随时呼出主窗口进行输入翻译（Enter 翻译，Shift/Option+Enter 换行）。
 - 🌐 **双语界面支持**：UI 界面完美支持**简体中文**与 **English**，默认跟随 macOS 系统语言，亦可在偏好设置中自由切换。
@@ -29,7 +28,7 @@ KTranslator 是一款专为 macOS 打造的极简、轻量、高响应速度的 
 1. 前往本项目 [Releases 页面](../../releases) 下载最新版本的 `KTranslator.zip` 或 `KTranslator.dmg`。
 2. 解压并将 `KTranslator.app` 拖入 **“应用程序 (Applications)”** 文件夹。
 3. 双击 `KTranslator.app` 即可开始使用。
-   > 首次使用划词与截图翻译功能时，请在系统「设置 > 隐私与安全性 > 辅助功能与屏幕录制」中授予权限。
+   > 首次使用截图翻译功能时，请在系统「设置 > 隐私与安全性 > 屏幕录制」中授予权限。
 
 ---
 
@@ -74,7 +73,6 @@ KTranslator is a minimalist, ultra-fast, and native macOS translation tool power
 
 ## ✨ Features
 
-- 🔤 **Global Selection Translation**: Default shortcut `⌥ + A` (fully customizable). Translate selected text from any active application instantly.
 - 📸 **OCR Screenshot Translation**: Default shortcut `⌥ + S` (fully customizable). High-precision offline recognition via macOS Vision framework with intelligent typography reconstruction (hyphen repair, soft break removal, CJK spacing, and structured list/code protection).
 - ⌨️ **Quick Input & Window Toggle**: Default shortcut `⌥ + Z` (fully customizable). Toggle the main window anywhere for manual translation (Enter to translate, Shift/Option+Enter for newline).
 - 🌐 **Bilingual UI Support**: Complete native UI support for **English** and **Simplified Chinese**. Follows macOS system language by default with instant in-app manual switching.
@@ -91,7 +89,7 @@ KTranslator is a minimalist, ultra-fast, and native macOS translation tool power
 1. Go to the [Releases](../../releases) page and download the latest `KTranslator.zip` or `KTranslator.dmg`.
 2. Unzip and drag `KTranslator.app` into your **Applications** folder.
 3. Open `KTranslator.app` to start translating.
-   > When prompted on first launch, grant Accessibility and Screen Recording permissions under macOS **System Settings > Privacy & Security**.
+   > When prompted on first launch, grant Screen Recording permission under macOS **System Settings > Privacy & Security**.
 
 ---
 

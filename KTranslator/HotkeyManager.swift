@@ -14,8 +14,8 @@ struct AppShortcut: Codable, Equatable, Hashable {
     var modifiers: UInt32 // Carbon modifiers (cmdKey, optionKey, controlKey, shiftKey)
     
     // Default shortcuts
-    static let defaultSelection = AppShortcut(keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(optionKey))
     static let defaultOCR = AppShortcut(keyCode: UInt32(kVK_ANSI_S), modifiers: UInt32(optionKey))
+    static let defaultAppendOCR = AppShortcut(keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(optionKey))
     static let defaultInput = AppShortcut(keyCode: UInt32(kVK_ANSI_Z), modifiers: UInt32(optionKey))
     
     var isValid: Bool {
@@ -206,8 +206,8 @@ struct AppShortcut: Codable, Equatable, Hashable {
 // MARK: - Shortcut Types
 
 enum ShortcutType: String, CaseIterable, Identifiable {
-    case selection = "selection"
     case ocr = "ocr"
+    case appendOCR = "append_ocr"
     case input = "input"
     
     var id: String { rawValue }
@@ -215,8 +215,8 @@ enum ShortcutType: String, CaseIterable, Identifiable {
     var title: String {
         let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .selection: return isZh ? "划词翻译" : "Selection Translation"
         case .ocr: return isZh ? "截图 OCR 翻译" : "OCR Screenshot Translation"
+        case .appendOCR: return isZh ? "追加 OCR 翻译" : "Append OCR Translation"
         case .input: return isZh ? "呼出 / 隐藏翻译窗口" : "Toggle Translation Window"
         }
     }
@@ -224,24 +224,24 @@ enum ShortcutType: String, CaseIterable, Identifiable {
     var description: String {
         let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .selection: return isZh ? "选中任意软件中的文本后直接翻译" : "Translate selected text from any app"
-        case .ocr: return isZh ? "框选屏幕区域进行 OCR 识别与翻译" : "Capture screen area for OCR recognition and translation"
+        case .ocr: return isZh ? "框选屏幕区域进行 OCR 识别与翻译（覆盖）" : "Capture screen area for OCR recognition and translation (overwrite)"
+        case .appendOCR: return isZh ? "框选屏幕区域识别并追加拼接到已有内容末尾" : "Capture screen area and append recognized text to existing content"
         case .input: return isZh ? "随时呼出主窗口进行输入翻译" : "Toggle main window for quick translation"
         }
     }
     
     var hotKeyID: UInt32 {
         switch self {
-        case .selection: return 1
         case .ocr: return 2
+        case .appendOCR: return 4
         case .input: return 3
         }
     }
     
     var defaultShortcut: AppShortcut {
         switch self {
-        case .selection: return .defaultSelection
         case .ocr: return .defaultOCR
+        case .appendOCR: return .defaultAppendOCR
         case .input: return .defaultInput
         }
     }
@@ -269,15 +269,15 @@ extension NSEvent.ModifierFlags {
 class HotkeyManager: ObservableObject {
     static let shared = HotkeyManager()
     
-    @Published var selectionShortcut: AppShortcut = .defaultSelection
     @Published var ocrShortcut: AppShortcut = .defaultOCR
+    @Published var appendOCRShortcut: AppShortcut = .defaultAppendOCR
     @Published var inputShortcut: AppShortcut = .defaultInput
     
     private var hotKeyRefs: [EventHotKeyRef?] = []
     private var eventHandler: EventHandlerRef?
     
-    var onSelectionTranslate: (() -> Void)?
     var onOCRTranslate: (() -> Void)?
+    var onAppendOCRTranslate: (() -> Void)?
     var onInputTranslate: (() -> Void)?
     
     private init() {
@@ -285,18 +285,18 @@ class HotkeyManager: ObservableObject {
     }
     
     func loadShortcuts() {
-        if let data = UserDefaults.standard.data(forKey: ShortcutType.selection.userDefaultsKey),
-           let shortcut = try? JSONDecoder().decode(AppShortcut.self, from: data) {
-            selectionShortcut = shortcut
-        } else {
-            selectionShortcut = .defaultSelection
-        }
-        
         if let data = UserDefaults.standard.data(forKey: ShortcutType.ocr.userDefaultsKey),
            let shortcut = try? JSONDecoder().decode(AppShortcut.self, from: data) {
             ocrShortcut = shortcut
         } else {
             ocrShortcut = .defaultOCR
+        }
+        
+        if let data = UserDefaults.standard.data(forKey: ShortcutType.appendOCR.userDefaultsKey),
+           let shortcut = try? JSONDecoder().decode(AppShortcut.self, from: data) {
+            appendOCRShortcut = shortcut
+        } else {
+            appendOCRShortcut = .defaultAppendOCR
         }
         
         if let data = UserDefaults.standard.data(forKey: ShortcutType.input.userDefaultsKey),
@@ -309,8 +309,8 @@ class HotkeyManager: ObservableObject {
     
     func shortcut(for type: ShortcutType) -> AppShortcut {
         switch type {
-        case .selection: return selectionShortcut
         case .ocr: return ocrShortcut
+        case .appendOCR: return appendOCRShortcut
         case .input: return inputShortcut
         }
     }
@@ -321,8 +321,8 @@ class HotkeyManager: ObservableObject {
         }
         DispatchQueue.main.async {
             switch type {
-            case .selection: self.selectionShortcut = shortcut
             case .ocr: self.ocrShortcut = shortcut
+            case .appendOCR: self.appendOCRShortcut = shortcut
             case .input: self.inputShortcut = shortcut
             }
             self.registerGlobalHotkeys()
@@ -334,8 +334,8 @@ class HotkeyManager: ObservableObject {
     }
     
     func resetToDefaults() {
-        saveShortcut(.defaultSelection, for: .selection)
         saveShortcut(.defaultOCR, for: .ocr)
+        saveShortcut(.defaultAppendOCR, for: .appendOCR)
         saveShortcut(.defaultInput, for: .input)
     }
     
@@ -344,7 +344,7 @@ class HotkeyManager: ObservableObject {
     }
     
     var isAllDefault: Bool {
-        return isDefault(for: .selection) && isDefault(for: .ocr) && isDefault(for: .input)
+        return isDefault(for: .ocr) && isDefault(for: .appendOCR) && isDefault(for: .input)
     }
     
     /// Registers all global hotkeys
@@ -378,10 +378,10 @@ class HotkeyManager: ObservableObject {
                 if err == noErr {
                     DispatchQueue.main.async {
                         switch hotKeyID.id {
-                        case ShortcutType.selection.hotKeyID:
-                            manager.onSelectionTranslate?()
                         case ShortcutType.ocr.hotKeyID:
                             manager.onOCRTranslate?()
+                        case ShortcutType.appendOCR.hotKeyID:
+                            manager.onAppendOCRTranslate?()
                         case ShortcutType.input.hotKeyID:
                             manager.onInputTranslate?()
                         default:
@@ -403,8 +403,8 @@ class HotkeyManager: ObservableObject {
         }
         
         // Register configured shortcuts
-        registerHotKey(id: ShortcutType.selection.hotKeyID, shortcut: selectionShortcut)
         registerHotKey(id: ShortcutType.ocr.hotKeyID, shortcut: ocrShortcut)
+        registerHotKey(id: ShortcutType.appendOCR.hotKeyID, shortcut: appendOCRShortcut)
         registerHotKey(id: ShortcutType.input.hotKeyID, shortcut: inputShortcut)
     }
     
