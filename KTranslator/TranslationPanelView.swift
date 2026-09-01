@@ -493,12 +493,7 @@ struct TranslationPanelView: View {
         if trimmedExisting.isEmpty {
             self.sourceText = trimmedNew
         } else {
-            if trimmedExisting.hasSuffix("-") {
-                let withoutHyphen = String(trimmedExisting.dropLast())
-                self.sourceText = withoutHyphen + trimmedNew
-            } else {
-                self.sourceText = trimmedExisting + "\n\n" + trimmedNew
-            }
+            self.sourceText = SmartTextProcessor.smartMerge(previousText: trimmedExisting, nextText: trimmedNew)
         }
     }
     
