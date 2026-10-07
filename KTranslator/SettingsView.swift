@@ -50,6 +50,7 @@ struct SettingsView: View {
         }
         .frame(width: 530, height: 490)
         .background(.regularMaterial)
+        .environment(\.locale, langManager.locale)
         .onAppear {
             saveCurrentProviderState()
         }

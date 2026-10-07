@@ -14,10 +14,22 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Codable {
     
     public var id: String { rawValue }
     
+    public var localeIdentifier: String {
+        switch self {
+        case .system:
+            let preferred = Locale.preferredLanguages.first ?? "en"
+            return preferred.hasPrefix("zh") ? "zh-Hans" : "en"
+        case .zh:
+            return "zh-Hans"
+        case .en:
+            return "en"
+        }
+    }
+    
     public var displayName: String {
         switch self {
         case .system:
-            return LanguageManager.shared.isChinese ? "跟随系统 (System Default)" : "System Default"
+            return L10n.languageSystem
         case .zh:
             return "简体中文"
         case .en:
@@ -26,7 +38,7 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// Centralized manager for application UI localization and language switching
+/// Centralized manager for application UI localization and dynamic language switching
 public class LanguageManager: ObservableObject {
     public static let shared = LanguageManager()
     
@@ -40,6 +52,8 @@ public class LanguageManager: ObservableObject {
     }
     
     @Published public private(set) var currentLanguage: AppLanguage = .zh
+    @Published public private(set) var locale: Locale = Locale(identifier: "zh-Hans")
+    @Published public private(set) var bundle: Bundle = .main
     
     private init() {
         if let saved = UserDefaults.standard.string(forKey: appLanguageKey),
@@ -59,228 +73,246 @@ public class LanguageManager: ObservableObject {
         switch selectedLanguage {
         case .system:
             let preferred = Locale.preferredLanguages.first ?? "en"
-            if preferred.hasPrefix("zh") {
-                currentLanguage = .zh
-            } else {
-                currentLanguage = .en
-            }
+            currentLanguage = preferred.hasPrefix("zh") ? .zh : .en
         case .zh:
             currentLanguage = .zh
         case .en:
             currentLanguage = .en
         }
+        
+        let identifier = currentLanguage.localeIdentifier
+        self.locale = Locale(identifier: identifier)
+        
+        if let path = Bundle.main.path(forResource: identifier, ofType: "lproj"),
+           let langBundle = Bundle(path: path) {
+            self.bundle = langBundle
+        } else {
+            self.bundle = .main
+        }
     }
 }
 
-/// Centralized UI String Localization Repository
+/// Centralized UI String Localization Repository powered by Apple String Catalogs
 public enum L10n {
     public static var isChinese: Bool { LanguageManager.shared.isChinese }
     
+    @inline(__always)
+    public static func tr(_ key: String) -> String {
+        LanguageManager.shared.bundle.localizedString(forKey: key, value: key, table: nil)
+    }
+    
+    public static func tr(_ key: String, _ args: CVarArg...) -> String {
+        let bundle = LanguageManager.shared.bundle
+        let format = bundle.localizedString(forKey: key, value: key, table: nil)
+        let locale = LanguageManager.shared.locale
+        return String(format: format, locale: locale, arguments: args)
+    }
+    
     // MARK: - Menu Bar Extra
     public static func menuShowWindow(_ shortcut: String) -> String {
-        isChinese ? "显示翻译界面 (\(shortcut))" : "Show Translation Window (\(shortcut))"
+        tr("menu.show_window", shortcut)
     }
     public static func menuOCRTranslate(_ shortcut: String) -> String {
-        isChinese ? "截图 OCR 翻译 (\(shortcut))" : "OCR Screenshot Translation (\(shortcut))"
+        tr("menu.ocr_translate", shortcut)
     }
     public static func menuAppendOCRTranslate(_ shortcut: String) -> String {
-        isChinese ? "追加 OCR 翻译 (\(shortcut))" : "Append OCR Translation (\(shortcut))"
+        tr("menu.append_ocr_translate", shortcut)
     }
     public static var menuModel: String {
-        isChinese ? "模型" : "Model"
+        tr("menu.model")
     }
     public static func menuModelWithCurrent(_ model: String) -> String {
-        isChinese ? "模型: \(model)" : "Model: \(model)"
+        tr("menu.model_with_current", model)
     }
     public static var menuSwitchModel: String {
-        isChinese ? "切换模型" : "Switch Model"
+        tr("menu.switch_model")
     }
     public static var menuPreferences: String {
-        isChinese ? "偏好设置..." : "Preferences..."
+        tr("menu.preferences")
     }
     public static var menuQuit: String {
-        isChinese ? "退出 KTranslator" : "Quit KTranslator"
+        tr("menu.quit")
     }
     
     // MARK: - Main Window / Translation Panel
     public static var autoDetect: String {
-        isChinese ? "自动检测" : "Auto Detect"
+        tr("translation.auto_detect")
     }
     public static func autoDetectWithLang(_ name: String) -> String {
-        isChinese ? "自动检测 (\(name))" : "Auto Detect (\(name))"
+        tr("translation.auto_detect_with_lang", name)
     }
     public static var swapLanguages: String {
-        isChinese ? "切换语言" : "Swap Languages"
+        tr("translation.swap_languages")
     }
     public static func ocrTooltip(_ shortcut: String) -> String {
-        isChinese ? "截图 OCR 识别翻译 (\(shortcut))" : "OCR Screenshot Translation (\(shortcut))"
+        tr("translation.ocr_tooltip", shortcut)
     }
     public static func appendOCRTooltip(_ shortcut: String) -> String {
-        isChinese ? "追加截图 OCR 翻译 (\(shortcut))" : "Append OCR Translation (\(shortcut))"
+        tr("translation.append_ocr_tooltip", shortcut)
     }
     public static var pinWindow: String {
-        isChinese ? "固定窗口在最前" : "Pin Window on Top"
+        tr("translation.pin_window")
     }
     public static var unpinWindow: String {
-        isChinese ? "取消窗口固定" : "Unpin Window"
+        tr("translation.unpin_window")
     }
     public static var preferences: String {
-        isChinese ? "偏好设置" : "Preferences"
+        tr("translation.preferences")
     }
     public static var preferencesTitle: String {
-        isChinese ? "偏好设置" : "Preferences"
+        tr("translation.preferences_title")
     }
     public static var source: String {
-        isChinese ? "原文" : "Source"
+        tr("translation.source")
     }
     public static var copySource: String {
-        isChinese ? "复制原文" : "Copy Source"
+        tr("translation.copy_source")
     }
     public static var clear: String {
-        isChinese ? "清空" : "Clear"
+        tr("translation.clear")
     }
     public static var sourcePlaceholder: String {
-        isChinese ? "在此输入文本（Enter 翻译，Shift+Enter 换行）..." : "Enter text here (Enter to translate, Shift+Enter for newline)..."
+        tr("translation.source_placeholder")
     }
     public static var translate: String {
-        isChinese ? "翻译" : "Translate"
+        tr("translation.translate")
     }
     public static var translating: String {
-        isChinese ? "翻译中..." : "Translating..."
+        tr("translation.translating")
     }
     public static var translateHelp: String {
-        isChinese ? "翻译 (Enter)" : "Translate (Enter)"
+        tr("translation.translate_help")
     }
     public static var translation: String {
-        isChinese ? "译文" : "Translation"
+        tr("translation.translation")
     }
     public static var copyTranslation: String {
-        isChinese ? "复制译文" : "Copy Translation"
+        tr("translation.copy_translation")
     }
     public static var retryTranslation: String {
-        isChinese ? "重新翻译" : "Retry Translation"
+        tr("translation.retry_translation")
     }
     public static var aiTranslating: String {
-        isChinese ? "AI 正在思考并翻译中..." : "AI is translating..."
+        tr("translation.ai_translating")
     }
     public static var resultPlaceholder: String {
-        isChinese ? "翻译结果将在此显示" : "Translation will appear here"
+        tr("translation.result_placeholder")
     }
     public static func totalTokens(_ count: Int) -> String {
-        isChinese ? "共计: \(count) \(count == 1 ? "token" : "tokens")" : "Total: \(count) \(count == 1 ? "token" : "tokens")"
+        tr("translation.tokens_count", count)
     }
     public static func translationError(_ desc: String) -> String {
-        isChinese ? "翻译请求失败: \(desc)" : "Translation failed: \(desc)"
+        tr("translation.error", desc)
     }
     public static func ocrError(_ desc: String) -> String {
-        isChinese ? "OCR 识别失败: \(desc)" : "OCR failed: \(desc)"
+        tr("translation.ocr_error", desc)
     }
     public static var invalidBaseURLError: String {
-        isChinese ? "翻译请求失败: 无效的 Base URL 配置" : "Translation failed: Invalid Base URL configuration"
+        tr("translation.invalid_base_url_error")
     }
     
     // MARK: - Settings Window - Tabs
-    public static var tabService: String { isChinese ? "服务配置" : "Service" }
-    public static var tabOCR: String { isChinese ? "OCR 排版" : "OCR" }
-    public static var tabPrompts: String { isChinese ? "提示词" : "Prompts" }
-    public static var tabShortcuts: String { isChinese ? "快捷键" : "Shortcuts" }
-    public static var tabGeneral: String { isChinese ? "通用" : "General" }
+    public static var tabService: String { tr("settings.tab.service") }
+    public static var tabOCR: String { tr("settings.tab.ocr") }
+    public static var tabPrompts: String { tr("settings.tab.prompts") }
+    public static var tabShortcuts: String { tr("settings.tab.shortcuts") }
+    public static var tabGeneral: String { tr("settings.tab.general") }
     
     // MARK: - Settings - General
-    public static var generalPreferences: String { isChinese ? "常规偏好设置" : "General Preferences" }
-    public static var uiLanguage: String { isChinese ? "界面语言" : "Language" }
+    public static var generalPreferences: String { tr("settings.general.preferences") }
+    public static var uiLanguage: String { tr("settings.general.ui_language") }
     public static var uiLanguageDesc: String {
-        isChinese ? "设置应用程序的界面显示语言，默认跟随系统设置。" : "Select the display language for the application interface. Defaults to system setting."
+        tr("settings.general.ui_language_desc")
     }
-    public static var languageSystem: String { isChinese ? "跟随系统 (System Default)" : "System Default" }
-    public static var languageZh: String { isChinese ? "简体中文 (Chinese)" : "简体中文 (Chinese)" }
-    public static var languageEn: String { isChinese ? "English" : "English" }
-    public static var aboutSection: String { isChinese ? "关于 KTranslator" : "About KTranslator" }
+    public static var languageSystem: String { tr("settings.general.language_system") }
+    public static var languageZh: String { tr("settings.general.language_zh") }
+    public static var languageEn: String { tr("settings.general.language_en") }
+    public static var aboutSection: String { tr("settings.general.about_section") }
     public static var appDescription: String {
-        isChinese ? "轻量、高效的 macOS 原生 AI 截图 OCR 与输入翻译工具" : "A lightweight, powerful native macOS AI OCR & translation tool"
+        tr("settings.general.app_description")
     }
-    public static var versionLabel: String { isChinese ? "版本" : "Version" }
+    public static var versionLabel: String { tr("settings.general.version_label") }
     
     // MARK: - Settings - Service
-    public static var llmProviderConfig: String { isChinese ? "大模型服务商配置" : "AI Service Provider Configuration" }
-    public static var providerPreset: String { isChinese ? "服务商预设" : "Provider Preset" }
-    public static var baseURL: String { isChinese ? "接口地址 (Base URL)" : "Base URL" }
-    public static var apiKey: String { isChinese ? "密钥 (API Key)" : "API Key" }
-    public static var modelName: String { isChinese ? "模型名称 (Model)" : "Model Name" }
-    public static var modelPlaceholder: String { isChinese ? "输入或获取模型名称" : "Enter or fetch model name" }
-    public static var fetchModels: String { isChinese ? "拉取模型" : "Fetch Models" }
-    public static var fetchingModels: String { isChinese ? "拉取中" : "Fetching..." }
-    public static var noModelsFound: String { isChinese ? "未获取到模型列表" : "No models found" }
+    public static var llmProviderConfig: String { tr("settings.service.llm_provider_config") }
+    public static var providerPreset: String { tr("settings.service.provider_preset") }
+    public static var baseURL: String { tr("settings.service.base_url") }
+    public static var apiKey: String { tr("settings.service.api_key") }
+    public static var modelName: String { tr("settings.service.model_name") }
+    public static var modelPlaceholder: String { tr("settings.service.model_placeholder") }
+    public static var fetchModels: String { tr("settings.service.fetch_models") }
+    public static var fetchingModels: String { tr("settings.service.fetching_models") }
+    public static var noModelsFound: String { tr("settings.service.no_models_found") }
     public static func fetchSuccess(_ count: Int) -> String {
-        isChinese ? "成功获取 \(count) 个在线模型" : "Successfully fetched \(count) online models"
+        tr("settings.service.fetch_success", count)
     }
     public static func fetchFailed(_ desc: String) -> String {
-        isChinese ? "获取失败: \(desc)" : "Fetch failed: \(desc)"
+        tr("settings.service.fetch_failed", desc)
     }
-    public static var temperature: String { isChinese ? "随机度 (Temperature)" : "Temperature" }
+    public static var temperature: String { tr("settings.service.temperature") }
     
     // MARK: - Settings - OCR
-    public static var ocrConfigTitle: String { isChinese ? "OCR 识别与排版" : "OCR Recognition & Typography" }
-    public static var lineBreakStrategy: String { isChinese ? "换行处理策略：" : "Line Break Strategy:" }
-    public static var visualGeometryAnalysis: String { isChinese ? "视觉几何排版分析" : "Visual Layout Analysis" }
+    public static var ocrConfigTitle: String { tr("settings.ocr.config_title") }
+    public static var lineBreakStrategy: String { tr("settings.ocr.line_break_strategy") }
+    public static var visualGeometryAnalysis: String { tr("settings.ocr.visual_geometry") }
     public static var visualGeometryDesc: String {
-        isChinese ? "自动计算行距与行宽，精准区分排版软折行与真实段落" : "Calculates line spacing and width to accurately distinguish soft line breaks from true paragraphs"
+        tr("settings.ocr.visual_geometry_desc")
     }
-    public static var hyphenRepair: String { isChinese ? "英文连字符修复" : "Hyphen Reconnection" }
+    public static var hyphenRepair: String { tr("settings.ocr.hyphen_repair") }
     public static var hyphenRepairDesc: String {
-        isChinese ? "自动识别并合并换行断开的单词（如 inter- national）" : "Automatically detects and merges words broken across lines (e.g. inter- national)"
+        tr("settings.ocr.hyphen_repair_desc")
     }
-    public static var cjkOptimization: String { isChinese ? "中文排版优化" : "CJK Typography Optimization" }
+    public static var cjkOptimization: String { tr("settings.ocr.cjk_optimization") }
     public static var cjkOptimizationDesc: String {
-        isChinese ? "中文字符无缝连接不产生多余空格，中英与数字保留标准间距" : "Seamlessly joins CJK characters without extra spaces, while keeping standard spacing between Chinese, English, and digits"
+        tr("settings.ocr.cjk_optimization_desc")
     }
-    public static var structuredProtection: String { isChinese ? "结构化内容保护" : "Structured Content Protection" }
+    public static var structuredProtection: String { tr("settings.ocr.structured_protection") }
     public static var structuredProtectionDesc: String {
-        isChinese ? "列表项（1. 2. 3. / • ）、代码块与标点独占行均不误合并" : "List items (1. 2. 3. / • ), code blocks, and standalone punctuation are preserved"
+        tr("settings.ocr.structured_protection_desc")
     }
     
     // MARK: - Settings - Prompt
-    public static var customPromptTitle: String { isChinese ? "自定义 Prompt (系统提示词)" : "Custom Prompt (System Prompt)" }
-    public static var clearCustom: String { isChinese ? "清空自定义" : "Clear Custom" }
+    public static var customPromptTitle: String { tr("settings.prompt.custom_title") }
+    public static var clearCustom: String { tr("settings.prompt.clear_custom") }
     public static var promptDescription: String {
-        isChinese ? "输入自定义系统提示词后，大模型将遵循该指示进行文本处理；留空则使用内置的高水准翻译提示词：" : "When set, the LLM follows this instruction. Leave empty to use the built-in professional translation prompt:"
+        tr("settings.prompt.description")
     }
     public static var promptPlaceholder: String {
-        isChinese ? "例如：你是一个资深科技论文翻译官，请使用地道学术英语翻译以下内容..." : "e.g. You are a senior technical paper translator, please translate into academic English..."
+        tr("settings.prompt.placeholder")
     }
     
     // MARK: - Settings - Shortcuts
-    public static var globalShortcuts: String { isChinese ? "全局快捷键" : "Global Shortcuts" }
-    public static var resetAllDefaults: String { isChinese ? "恢复全部默认" : "Reset All to Defaults" }
-    public static var shortcutDefaultBadge: String { isChinese ? "默认" : "Default" }
+    public static var globalShortcuts: String { tr("settings.shortcuts.global") }
+    public static var resetAllDefaults: String { tr("settings.shortcuts.reset_all_defaults") }
+    public static var shortcutDefaultBadge: String { tr("settings.shortcuts.default_badge") }
     public static func resetShortcutHelp(_ display: String) -> String {
-        isChinese ? "恢复为默认快捷键 (\(display))" : "Reset to default shortcut (\(display))"
+        tr("settings.shortcuts.reset_shortcut_help", display)
     }
-    public static var recordingPressKey: String { isChinese ? "按下按键..." : "Press a key..." }
-    public static var recordingPressShortcut: String { isChinese ? "按下快捷键..." : "Press shortcut..." }
-    public static var escToCancel: String { isChinese ? "Esc 取消" : "Esc to cancel" }
-    public static var recordingHelp: String { isChinese ? "正在录制快捷键，按 Esc 键取消" : "Recording shortcut, press Esc to cancel" }
-    public static var clickToRecordHelp: String { isChinese ? "点击以修改快捷键" : "Click to record shortcut" }
+    public static var recordingPressKey: String { tr("settings.shortcuts.recording_press_key") }
+    public static var recordingPressShortcut: String { tr("settings.shortcuts.recording_press_shortcut") }
+    public static var escToCancel: String { tr("settings.shortcuts.esc_to_cancel") }
+    public static var recordingHelp: String { tr("settings.shortcuts.recording_help") }
+    public static var clickToRecordHelp: String { tr("settings.shortcuts.click_to_record_help") }
     public static var shortcutModifierError: String {
-        isChinese ? "快捷键需包含 ⌥、⌘ 或 ⌃ 等修饰键" : "Shortcut must include modifiers like ⌥, ⌘, or ⌃"
+        tr("settings.shortcuts.modifier_error")
     }
     public static func shortcutConflictError(_ title: String) -> String {
-        isChinese ? "该快捷键与「\(title)」冲突" : "This shortcut conflicts with \"\(title)\""
+        tr("settings.shortcuts.conflict_error", title)
     }
     public static var shortcutTip1: String {
-        isChinese ? "点击快捷键按钮即可录制自定义快捷键，支持 ⌥、⌘、⌃、⇧ 等组合；按 Esc 键可取消录制。" : "Click the shortcut button to record custom shortcuts (supports ⌥, ⌘, ⌃, ⇧). Press Esc to cancel."
+        tr("settings.shortcuts.tip1")
     }
     public static var shortcutTip2: String {
-        isChinese ? "截图 OCR 功能需要在系统「设置 > 隐私与安全性 > 屏幕录制」中授予权限。" : "Screenshot OCR feature requires Screen Recording permission in macOS System Settings."
+        tr("settings.shortcuts.tip2")
     }
     
     // MARK: - Settings - Bottom
-    public static var done: String { isChinese ? "完成" : "Done" }
+    public static var done: String { tr("common.done") }
     
     // MARK: - Error Messages
-    public static var screenshotReadError: String { isChinese ? "无法读取截图文件" : "Unable to read screenshot file" }
-    public static var invalidBaseURL: String { isChinese ? "无效的 Base URL" : "Invalid Base URL" }
+    public static var screenshotReadError: String { tr("error.screenshot_read") }
+    public static var invalidBaseURL: String { tr("error.invalid_base_url") }
     public static var parseModelsError: String {
-        isChinese ? "无法解析模型列表，请确认 API Key 和 Base URL" : "Failed to parse model list. Please check API Key and Base URL"
+        tr("error.parse_models")
     }
 }

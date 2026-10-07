@@ -36,68 +36,43 @@ enum Language: String, CaseIterable, Identifiable, Codable {
     
     var id: String { self.rawValue }
     
-    var displayName: String {
-        let isZh = LanguageManager.shared.isChinese
+    var code: String {
         switch self {
-        case .auto: return isZh ? "自动检测 (Auto)" : "Auto Detect"
-        case .zh: return isZh ? "简体中文" : "Chinese (Simplified)"
-        case .en: return isZh ? "英语 (English)" : "English"
-        case .ja: return isZh ? "日语 (日本語)" : "Japanese (日本語)"
-        case .ko: return isZh ? "韩语 (한국어)" : "Korean (한국어)"
-        case .fr: return isZh ? "法语 (Français)" : "French (Français)"
-        case .de: return isZh ? "德语 (Deutsch)" : "German (Deutsch)"
-        case .es: return isZh ? "西班牙语 (Español)" : "Spanish (Español)"
-        case .ru: return isZh ? "俄语 (Русский)" : "Russian (Русский)"
-        case .pt: return isZh ? "葡萄牙语 (Português)" : "Portuguese (Português)"
-        case .it: return isZh ? "意大利语 (Italiano)" : "Italian (Italiano)"
-        case .nl: return isZh ? "荷兰语 (Nederlands)" : "Dutch (Nederlands)"
-        case .ar: return isZh ? "阿拉伯语 (العربية)" : "Arabic (العربية)"
-        case .vi: return isZh ? "越南语 (Tiếng Việt)" : "Vietnamese (Tiếng Việt)"
-        case .th: return isZh ? "泰语 (ไทย)" : "Thai (ไทย)"
-        case .tr: return isZh ? "土耳其语 (Türkçe)" : "Turkish (Türkçe)"
-        case .pl: return isZh ? "波兰语 (Polski)" : "Polish (Polski)"
-        case .id: return isZh ? "印尼语 (Bahasa Indonesia)" : "Indonesian (Bahasa Indonesia)"
-        case .ms: return isZh ? "马来语 (Bahasa Melayu)" : "Malay (Bahasa Melayu)"
-        case .hi: return isZh ? "印地语 (हिन्दी)" : "Hindi (हिन्दी)"
-        case .uk: return isZh ? "乌克兰语 (Українська)" : "Ukrainian (Українська)"
-        case .cs: return isZh ? "捷克语 (Čeština)" : "Czech (Čeština)"
-        case .el: return isZh ? "希腊语 (Ελληνικά)" : "Greek (Ελληνικά)"
-        case .sv: return isZh ? "瑞典语 (Svenska)" : "Swedish (Svenska)"
-        case .ro: return isZh ? "罗马尼亚语 (Română)" : "Romanian (Română)"
-        case .hu: return isZh ? "匈牙利语 (Magyar)" : "Hungarian (Magyar)"
+        case .auto: return "auto"
+        case .zh: return "zh"
+        case .en: return "en"
+        case .ja: return "ja"
+        case .ko: return "ko"
+        case .fr: return "fr"
+        case .de: return "de"
+        case .es: return "es"
+        case .ru: return "ru"
+        case .pt: return "pt"
+        case .it: return "it"
+        case .nl: return "nl"
+        case .ar: return "ar"
+        case .vi: return "vi"
+        case .th: return "th"
+        case .tr: return "tr"
+        case .pl: return "pl"
+        case .id: return "id"
+        case .ms: return "ms"
+        case .hi: return "hi"
+        case .uk: return "uk"
+        case .cs: return "cs"
+        case .el: return "el"
+        case .sv: return "sv"
+        case .ro: return "ro"
+        case .hu: return "hu"
         }
     }
     
+    var displayName: String {
+        L10n.tr("language.\(code).display")
+    }
+    
     var shortName: String {
-        let isZh = LanguageManager.shared.isChinese
-        switch self {
-        case .auto: return isZh ? "自动" : "Auto"
-        case .zh: return isZh ? "中文" : "Chinese"
-        case .en: return isZh ? "英语" : "English"
-        case .ja: return isZh ? "日语" : "Japanese"
-        case .ko: return isZh ? "韩语" : "Korean"
-        case .fr: return isZh ? "法语" : "French"
-        case .de: return isZh ? "德语" : "German"
-        case .es: return isZh ? "西班牙语" : "Spanish"
-        case .ru: return isZh ? "俄语" : "Russian"
-        case .pt: return isZh ? "葡萄牙语" : "Portuguese"
-        case .it: return isZh ? "意大利语" : "Italian"
-        case .nl: return isZh ? "荷兰语" : "Dutch"
-        case .ar: return isZh ? "阿拉伯语" : "Arabic"
-        case .vi: return isZh ? "越南语" : "Vietnamese"
-        case .th: return isZh ? "泰语" : "Thai"
-        case .tr: return isZh ? "土耳其语" : "Turkish"
-        case .pl: return isZh ? "波兰语" : "Polish"
-        case .id: return isZh ? "印尼语" : "Indonesian"
-        case .ms: return isZh ? "马来语" : "Malay"
-        case .hi: return isZh ? "印地语" : "Hindi"
-        case .uk: return isZh ? "乌克兰语" : "Ukrainian"
-        case .cs: return isZh ? "捷克语" : "Czech"
-        case .el: return isZh ? "希腊语" : "Greek"
-        case .sv: return isZh ? "瑞典语" : "Swedish"
-        case .ro: return isZh ? "罗马尼亚语" : "Romanian"
-        case .hu: return isZh ? "匈牙利语" : "Hungarian"
-        }
+        L10n.tr("language.\(code).short")
     }
     
     var prevalenceRank: Int {
@@ -354,13 +329,12 @@ enum PromptMode: String, CaseIterable, Identifiable, Codable {
     var id: String { self.rawValue }
     
     var title: String {
-        let isZh = LanguageManager.shared.isChinese
         switch self {
-        case .translate: return isZh ? "翻译" : "Translation"
-        case .polish: return isZh ? "润色" : "Polish"
-        case .summarize: return isZh ? "总结" : "Summary"
-        case .codeComment: return isZh ? "代码注释" : "Code Comment"
-        case .custom: return isZh ? "自定义" : "Custom"
+        case .translate: return L10n.tr("quick_mode.translate.title")
+        case .polish: return L10n.tr("quick_mode.polish.title")
+        case .summarize: return L10n.tr("quick_mode.summarize.title")
+        case .codeComment: return L10n.tr("quick_mode.codeComment.title")
+        case .custom: return L10n.tr("quick_mode.custom.title")
         }
     }
     
@@ -398,21 +372,11 @@ enum OCRLineBreakMode: String, CaseIterable, Identifiable, Codable {
     var id: String { self.rawValue }
     
     var title: String {
-        let isZh = LanguageManager.shared.isChinese
-        switch self {
-        case .smart: return isZh ? "智能合并（推荐）" : "Smart Merge (Recommended)"
-        case .preserve: return isZh ? "保留原始换行" : "Preserve Line Breaks"
-        case .mergeAll: return isZh ? "全部合并为单行" : "Merge to Single Line"
-        }
+        L10n.tr("ocr_line_break.\(rawValue).title")
     }
     
     var description: String {
-        let isZh = LanguageManager.shared.isChinese
-        switch self {
-        case .smart: return isZh ? "自动识别并去除排版软折行，同时保留列表项与真实段落" : "Automatically detect and remove soft line breaks while preserving lists and genuine paragraphs"
-        case .preserve: return isZh ? "完全保持 OCR 识别出的换行，适合代码、表格或诗歌" : "Completely preserve line breaks recognized by OCR, suitable for code, tables, or poetry"
-        case .mergeAll: return isZh ? "将所有换行统一合并为连续文本" : "Merge all line breaks into continuous text"
-        }
+        L10n.tr("ocr_line_break.\(rawValue).desc")
     }
 }
 

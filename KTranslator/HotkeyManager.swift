@@ -213,21 +213,11 @@ enum ShortcutType: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     
     var title: String {
-        let isZh = LanguageManager.shared.isChinese
-        switch self {
-        case .ocr: return isZh ? "截图 OCR 翻译" : "OCR Screenshot Translation"
-        case .appendOCR: return isZh ? "追加 OCR 翻译" : "Append OCR Translation"
-        case .input: return isZh ? "呼出 / 隐藏翻译窗口" : "Toggle Translation Window"
-        }
+        L10n.tr("hotkey_action.\(rawValue).title")
     }
     
     var description: String {
-        let isZh = LanguageManager.shared.isChinese
-        switch self {
-        case .ocr: return isZh ? "框选屏幕区域进行 OCR 识别与翻译（覆盖）" : "Capture screen area for OCR recognition and translation (overwrite)"
-        case .appendOCR: return isZh ? "框选屏幕区域识别并追加拼接到已有内容末尾" : "Capture screen area and append recognized text to existing content"
-        case .input: return isZh ? "随时呼出主窗口进行输入翻译" : "Toggle main window for quick translation"
-        }
+        L10n.tr("hotkey_action.\(rawValue).desc")
     }
     
     var hotKeyID: UInt32 {

@@ -10,6 +10,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
     public let id: String
     public let nameZh: String
     public let nameEn: String
+    public let shortNameZh: String
+    public let shortNameEn: String
     public let defaultBaseURL: String
     public let defaultModel: String
     
@@ -17,11 +19,52 @@ public struct LLMProviderPreset: Identifiable, Equatable {
         LanguageManager.shared.isChinese ? nameZh : nameEn
     }
     
+    public var shortDisplayName: String {
+        LanguageManager.shared.isChinese ? shortNameZh : shortNameEn
+    }
+    
+    /// Cleans and formats long or complex model IDs into concise, human-friendly names
+    public static func formatCleanModelName(_ rawModel: String) -> String {
+        var model = rawModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !model.isEmpty else { return "" }
+        
+        // 1. If it contains repository/org slash (e.g. "deepseek-ai/DeepSeek-V3", "openai/gpt-4o"), extract model part
+        if let lastSlashIndex = model.lastIndex(of: "/") {
+            let afterSlash = String(model[model.index(after: lastSlashIndex)...])
+            if !afterSlash.isEmpty {
+                model = afterSlash
+            }
+        }
+        
+        // 2. Remove date suffixes (e.g. -20241022, -20250219, -2024-08-06, -2024-05-13)
+        let datePattern = #"-(20\d{2})[-_]?(0[1-9]|1[0-2])[-_]?(0[1-9]|[12]\d|3[01])$"#
+        if let regex = try? NSRegularExpression(pattern: datePattern) {
+            let range = NSRange(model.startIndex..., in: model)
+            model = regex.stringByReplacingMatches(in: model, options: [], range: range, withTemplate: "")
+        }
+        
+        // 3. Remove -latest or :latest suffix if present
+        if model.hasSuffix("-latest") {
+            model = String(model.dropLast("-latest".count))
+        } else if model.hasSuffix(":latest") {
+            model = String(model.dropLast(":latest".count))
+        }
+        
+        // 4. Max length protection for menu display
+        if model.count > 22 {
+            model = String(model.prefix(20)) + "…"
+        }
+        
+        return model
+    }
+    
     public static let allPresets: [LLMProviderPreset] = [
         LLMProviderPreset(
             id: "DeepSeek",
             nameZh: "DeepSeek",
             nameEn: "DeepSeek",
+            shortNameZh: "DeepSeek",
+            shortNameEn: "DeepSeek",
             defaultBaseURL: "https://api.deepseek.com",
             defaultModel: "deepseek-chat"
         ),
@@ -29,6 +72,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "OpenAI",
             nameZh: "OpenAI",
             nameEn: "OpenAI",
+            shortNameZh: "OpenAI",
+            shortNameEn: "OpenAI",
             defaultBaseURL: "https://api.openai.com/v1",
             defaultModel: "gpt-4o-mini"
         ),
@@ -36,6 +81,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Claude",
             nameZh: "Claude (Anthropic)",
             nameEn: "Claude (Anthropic)",
+            shortNameZh: "Claude",
+            shortNameEn: "Claude",
             defaultBaseURL: "https://api.anthropic.com/v1",
             defaultModel: "claude-3-5-sonnet-20241022"
         ),
@@ -43,6 +90,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Gemini",
             nameZh: "Google Gemini",
             nameEn: "Google Gemini",
+            shortNameZh: "Gemini",
+            shortNameEn: "Gemini",
             defaultBaseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
             defaultModel: "gemini-2.0-flash"
         ),
@@ -50,6 +99,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "xAI",
             nameZh: "xAI (Grok)",
             nameEn: "xAI (Grok)",
+            shortNameZh: "xAI",
+            shortNameEn: "xAI",
             defaultBaseURL: "https://api.x.ai/v1",
             defaultModel: "grok-2-latest"
         ),
@@ -57,6 +108,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Mistral",
             nameZh: "Mistral AI",
             nameEn: "Mistral AI",
+            shortNameZh: "Mistral",
+            shortNameEn: "Mistral",
             defaultBaseURL: "https://api.mistral.ai/v1",
             defaultModel: "mistral-small-latest"
         ),
@@ -64,6 +117,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "OpenRouter",
             nameZh: "OpenRouter",
             nameEn: "OpenRouter",
+            shortNameZh: "OpenRouter",
+            shortNameEn: "OpenRouter",
             defaultBaseURL: "https://openrouter.ai/api/v1",
             defaultModel: "deepseek/deepseek-chat"
         ),
@@ -71,6 +126,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Groq",
             nameZh: "Groq",
             nameEn: "Groq",
+            shortNameZh: "Groq",
+            shortNameEn: "Groq",
             defaultBaseURL: "https://api.groq.com/openai/v1",
             defaultModel: "llama-3.3-70b-versatile"
         ),
@@ -78,6 +135,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "SiliconFlow",
             nameZh: "硅基流动 (SiliconFlow)",
             nameEn: "SiliconFlow",
+            shortNameZh: "硅基流动",
+            shortNameEn: "SiliconFlow",
             defaultBaseURL: "https://api.siliconflow.cn/v1",
             defaultModel: "deepseek-ai/DeepSeek-V3"
         ),
@@ -85,6 +144,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Qwen",
             nameZh: "通义千问 (阿里云)",
             nameEn: "Qwen (Alibaba Cloud)",
+            shortNameZh: "通义千问",
+            shortNameEn: "Qwen",
             defaultBaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
             defaultModel: "qwen-plus"
         ),
@@ -92,6 +153,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Moonshot",
             nameZh: "Kimi (月之暗面)",
             nameEn: "Kimi (Moonshot)",
+            shortNameZh: "Kimi",
+            shortNameEn: "Kimi",
             defaultBaseURL: "https://api.moonshot.cn/v1",
             defaultModel: "moonshot-v1-8k"
         ),
@@ -99,6 +162,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Zhipu",
             nameZh: "智谱 GLM",
             nameEn: "Zhipu GLM",
+            shortNameZh: "智谱 GLM",
+            shortNameEn: "GLM",
             defaultBaseURL: "https://open.bigmodel.cn/api/paas/v4",
             defaultModel: "glm-4-flash"
         ),
@@ -106,6 +171,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Doubao",
             nameZh: "字节豆包 (火山引擎)",
             nameEn: "Doubao (Volcengine)",
+            shortNameZh: "豆包",
+            shortNameEn: "Doubao",
             defaultBaseURL: "https://ark.cn-beijing.volces.com/api/v3",
             defaultModel: "doubao-pro-4k"
         ),
@@ -113,6 +180,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Yi",
             nameZh: "零一万物 (Yi)",
             nameEn: "01.AI (Yi)",
+            shortNameZh: "零一万物",
+            shortNameEn: "01.AI",
             defaultBaseURL: "https://api.lingyiwanwu.com/v1",
             defaultModel: "yi-lightning"
         ),
@@ -120,6 +189,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "StepFun",
             nameZh: "阶跃星辰 (StepFun)",
             nameEn: "StepFun",
+            shortNameZh: "阶跃星辰",
+            shortNameEn: "StepFun",
             defaultBaseURL: "https://api.stepfun.com/v1",
             defaultModel: "step-1-8k"
         ),
@@ -127,6 +198,8 @@ public struct LLMProviderPreset: Identifiable, Equatable {
             id: "Custom",
             nameZh: "自定义 (OpenAI 兼容)",
             nameEn: "Custom (OpenAI Compatible)",
+            shortNameZh: "自定义",
+            shortNameEn: "Custom",
             defaultBaseURL: "",
             defaultModel: ""
         )
@@ -141,12 +214,18 @@ public struct ConfiguredProviderItem: Identifiable, Equatable {
     public let modelName: String
     
     public var displayTitle: String {
-        let name = preset.displayName
-        let model = modelName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !model.isEmpty && model != name {
-            return "\(name) (\(model))"
+        let shortName = preset.shortDisplayName
+        let cleanModel = LLMProviderPreset.formatCleanModelName(modelName)
+        
+        if cleanModel.isEmpty {
+            return shortName
         }
-        return name
+        
+        if cleanModel.caseInsensitiveCompare(shortName) == .orderedSame {
+            return shortName
+        }
+        
+        return "\(shortName) · \(cleanModel)"
     }
 }
 
@@ -267,11 +346,13 @@ public class LLMProviderManager: ObservableObject {
             return matched.displayTitle
         }
         if let preset = preset(for: currentId) {
-            let model = modelName(for: currentId).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !model.isEmpty && model != preset.displayName {
-                return "\(preset.displayName) (\(model))"
+            let shortName = preset.shortDisplayName
+            let model = modelName(for: currentId)
+            let cleanModel = LLMProviderPreset.formatCleanModelName(model)
+            if !cleanModel.isEmpty && cleanModel.caseInsensitiveCompare(shortName) != .orderedSame {
+                return "\(shortName) · \(cleanModel)"
             }
-            return preset.displayName
+            return shortName
         }
         return currentId
     }
