@@ -112,6 +112,9 @@ public enum L10n {
     public static func menuShowWindow(_ shortcut: String) -> String {
         tr("menu.show_window", shortcut)
     }
+    public static func menuClipboardTranslate(_ shortcut: String) -> String {
+        tr("menu.clipboard_translate", shortcut)
+    }
     public static func menuOCRTranslate(_ shortcut: String) -> String {
         tr("menu.ocr_translate", shortcut)
     }

@@ -16,6 +16,7 @@ struct AppShortcut: Codable, Equatable, Hashable {
     // Default shortcuts
     static let defaultOCR = AppShortcut(keyCode: UInt32(kVK_ANSI_S), modifiers: UInt32(optionKey))
     static let defaultAppendOCR = AppShortcut(keyCode: UInt32(kVK_ANSI_A), modifiers: UInt32(optionKey))
+    static let defaultClipboard = AppShortcut(keyCode: UInt32(kVK_ANSI_X), modifiers: UInt32(optionKey))
     static let defaultInput = AppShortcut(keyCode: UInt32(kVK_ANSI_Z), modifiers: UInt32(optionKey))
     
     var isValid: Bool {
@@ -208,6 +209,7 @@ struct AppShortcut: Codable, Equatable, Hashable {
 enum ShortcutType: String, CaseIterable, Identifiable {
     case ocr = "ocr"
     case appendOCR = "append_ocr"
+    case clipboard = "clipboard"
     case input = "input"
     
     var id: String { rawValue }
@@ -224,6 +226,7 @@ enum ShortcutType: String, CaseIterable, Identifiable {
         switch self {
         case .ocr: return 2
         case .appendOCR: return 4
+        case .clipboard: return 5
         case .input: return 3
         }
     }
@@ -232,6 +235,7 @@ enum ShortcutType: String, CaseIterable, Identifiable {
         switch self {
         case .ocr: return .defaultOCR
         case .appendOCR: return .defaultAppendOCR
+        case .clipboard: return .defaultClipboard
         case .input: return .defaultInput
         }
     }
@@ -261,6 +265,7 @@ class HotkeyManager: ObservableObject {
     
     @Published var ocrShortcut: AppShortcut = .defaultOCR
     @Published var appendOCRShortcut: AppShortcut = .defaultAppendOCR
+    @Published var clipboardShortcut: AppShortcut = .defaultClipboard
     @Published var inputShortcut: AppShortcut = .defaultInput
     
     private var hotKeyRefs: [EventHotKeyRef?] = []
@@ -268,6 +273,7 @@ class HotkeyManager: ObservableObject {
     
     var onOCRTranslate: (() -> Void)?
     var onAppendOCRTranslate: (() -> Void)?
+    var onClipboardTranslate: (() -> Void)?
     var onInputTranslate: (() -> Void)?
     
     private init() {
@@ -289,6 +295,13 @@ class HotkeyManager: ObservableObject {
             appendOCRShortcut = .defaultAppendOCR
         }
         
+        if let data = UserDefaults.standard.data(forKey: ShortcutType.clipboard.userDefaultsKey),
+           let shortcut = try? JSONDecoder().decode(AppShortcut.self, from: data) {
+            clipboardShortcut = shortcut
+        } else {
+            clipboardShortcut = .defaultClipboard
+        }
+        
         if let data = UserDefaults.standard.data(forKey: ShortcutType.input.userDefaultsKey),
            let shortcut = try? JSONDecoder().decode(AppShortcut.self, from: data) {
             inputShortcut = shortcut
@@ -301,6 +314,7 @@ class HotkeyManager: ObservableObject {
         switch type {
         case .ocr: return ocrShortcut
         case .appendOCR: return appendOCRShortcut
+        case .clipboard: return clipboardShortcut
         case .input: return inputShortcut
         }
     }
@@ -313,6 +327,7 @@ class HotkeyManager: ObservableObject {
             switch type {
             case .ocr: self.ocrShortcut = shortcut
             case .appendOCR: self.appendOCRShortcut = shortcut
+            case .clipboard: self.clipboardShortcut = shortcut
             case .input: self.inputShortcut = shortcut
             }
             self.registerGlobalHotkeys()
@@ -326,6 +341,7 @@ class HotkeyManager: ObservableObject {
     func resetToDefaults() {
         saveShortcut(.defaultOCR, for: .ocr)
         saveShortcut(.defaultAppendOCR, for: .appendOCR)
+        saveShortcut(.defaultClipboard, for: .clipboard)
         saveShortcut(.defaultInput, for: .input)
     }
     
@@ -334,7 +350,7 @@ class HotkeyManager: ObservableObject {
     }
     
     var isAllDefault: Bool {
-        return isDefault(for: .ocr) && isDefault(for: .appendOCR) && isDefault(for: .input)
+        return isDefault(for: .ocr) && isDefault(for: .appendOCR) && isDefault(for: .clipboard) && isDefault(for: .input)
     }
     
     /// Registers all global hotkeys
@@ -372,6 +388,8 @@ class HotkeyManager: ObservableObject {
                             manager.onOCRTranslate?()
                         case ShortcutType.appendOCR.hotKeyID:
                             manager.onAppendOCRTranslate?()
+                        case ShortcutType.clipboard.hotKeyID:
+                            manager.onClipboardTranslate?()
                         case ShortcutType.input.hotKeyID:
                             manager.onInputTranslate?()
                         default:
@@ -395,6 +413,7 @@ class HotkeyManager: ObservableObject {
         // Register configured shortcuts
         registerHotKey(id: ShortcutType.ocr.hotKeyID, shortcut: ocrShortcut)
         registerHotKey(id: ShortcutType.appendOCR.hotKeyID, shortcut: appendOCRShortcut)
+        registerHotKey(id: ShortcutType.clipboard.hotKeyID, shortcut: clipboardShortcut)
         registerHotKey(id: ShortcutType.input.hotKeyID, shortcut: inputShortcut)
     }
     

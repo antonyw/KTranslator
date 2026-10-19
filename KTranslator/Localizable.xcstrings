@@ -18,6 +18,23 @@
         }
       }
     },
+    "menu.clipboard_translate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard Translation (%@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板翻译 (%@)"
+          }
+        }
+      }
+    },
     "menu.ocr_translate": {
       "extractionState": "manual",
       "localizations": {
@@ -2678,6 +2695,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "框选屏幕区域识别并追加拼接到已有内容末尾"
+          }
+        }
+      }
+    },
+    "hotkey_action.clipboard.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard Translation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板翻译"
+          }
+        }
+      }
+    },
+    "hotkey_action.clipboard.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open window, automatically fill text from clipboard and translate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "呼出翻译窗口，自动读取粘贴板文本填充并翻译"
           }
         }
       }

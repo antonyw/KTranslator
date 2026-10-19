@@ -18,6 +18,10 @@ struct KTranslatorApp: App {
                 activateAndShowMainWindow()
             }
             
+            Button(L10n.menuClipboardTranslate(hotkeyManager.clipboardShortcut.displayString)) {
+                triggerClipboardTranslate()
+            }
+            
             Button(L10n.menuOCRTranslate(hotkeyManager.ocrShortcut.displayString)) {
                 WindowManager.shared.recordPreviousApp()
                 WindowManager.shared.hideMainWindow()
@@ -84,6 +88,25 @@ func activateAndShowMainWindow() {
     WindowManager.shared.activateAndShowMainWindow()
 }
 
+/// Activates the main window, reads text from clipboard, and triggers translation
+@MainActor
+func triggerClipboardTranslate() {
+    WindowManager.shared.recordPreviousApp()
+    activateAndShowMainWindow()
+    if let clipboardText = NSPasteboard.general.string(forType: .string) {
+        let trimmed = clipboardText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                NotificationCenter.default.post(
+                    name: .updateSourceTextNotification,
+                    object: trimmed,
+                    userInfo: ["autoTranslate": true, "append": false]
+                )
+            }
+        }
+    }
+}
+
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Setup persistent NSPanel window
@@ -117,6 +140,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     }
                 }
             }
+        }
+        
+        HotkeyManager.shared.onClipboardTranslate = {
+            triggerClipboardTranslate()
         }
         
         HotkeyManager.shared.onInputTranslate = {

@@ -489,6 +489,8 @@ struct SettingsView: View {
                     Divider().opacity(0.15)
                     shortcutRow(type: .appendOCR)
                     Divider().opacity(0.15)
+                    shortcutRow(type: .clipboard)
+                    Divider().opacity(0.15)
                     shortcutRow(type: .input)
                 }
                 .padding(14)
