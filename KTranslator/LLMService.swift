@@ -178,6 +178,217 @@ class LLMService {
         
         return task
     }
+    
+    /// Contextual English word lookup: retrieves all POS & meanings of the selected word and highlights its exact POS (especially Verb vs Noun) and sense in the given sentence.
+    func lookupWordInContext(
+        context: WordSelectionContext,
+        config: APIConfig,
+        onCompletion: @escaping (Result<(result: WordLookupResult, usage: TokenUsage?), Error>) -> Void
+    ) -> URLSessionDataTask? {
+        guard let url = buildEndpointURL(baseURLString: config.baseURL) else {
+            onCompletion(.failure(NSError(domain: "LLMService", code: 400, userInfo: [NSLocalizedDescriptionKey: "Invalid Base URL: '\(config.baseURL)'"])))
+            return nil
+        }
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 25
+        
+        let trimmedKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedKey.isEmpty {
+            request.setValue("Bearer \(trimmedKey)", forHTTPHeaderField: "Authorization")
+        }
+        
+        let systemContent = """
+        You are an expert English-Chinese lexicographer and contextual linguistics analyzer.
+        The user will provide an English sentence where one target word occurrence is wrapped in <<...>>, along with the target word.
+        Your task is to:
+        1. Identify the target word's base dictionary form (lemma) and IPA phonetic transcription (e.g. "/bʊk/").
+        2. Determine the exact part of speech of the <<target word>> in this specific sentence (especially distinguishing whether it is used as a Verb "v." or a Noun "n.", or "adj.", "adv.", "prep.", "conj.", "pron.", "aux.") and its exact Chinese meaning in this sentence.
+        3. List ALL common parts of speech and ALL common Chinese meanings of this word (based on its base lemma form). IMPORTANT: Many English words have both Noun ("n.") and Verb ("v.") meanings—if the word can be used as both a noun and a verb in English, you MUST include both the "n." group and the "v." group with their major senses so the user can compare them.
+        4. Highlight which part of speech ("isContextPOS": true) and which specific sense ("isContextSense": true) apply to the <<target word>> in this sentence.
+
+        Return ONLY a valid JSON object without markdown code blocks or extra commentary, strictly matching this structure:
+        {
+          "word": "book",
+          "lemma": "book",
+          "phonetic": "/bʊk/",
+          "contextPOS": "v.",
+          "contextPOSLabel": "动词",
+          "contextMeaning": "预订，预约",
+          "contextExplanation": "在句中作动词（to book a flight），意为预订机票。",
+          "groups": [
+            {
+              "pos": "n.",
+              "posLabel": "名词",
+              "isContextPOS": false,
+              "senses": [
+                { "meaning": "书，书籍；著作，卷", "isContextSense": false },
+                { "meaning": "账簿，名册，记录本", "isContextSense": false }
+              ]
+            },
+            {
+              "pos": "v.",
+              "posLabel": "动词",
+              "isContextPOS": true,
+              "senses": [
+                { "meaning": "预订，预约（机票、房间、座位等）", "isContextSense": true },
+                { "meaning": "登记，立案；给（犯规球员）记名警告", "isContextSense": false }
+              ]
+            }
+          ]
+        }
+        Rules:
+        - Standardize POS abbreviations to: "n." (名词), "v." (动词, merge vt. and vi. into "v."), "adj." (形容词), "adv." (副词), "prep." (介词), "conj." (连词), "pron." (代词), "aux." (助动词/情态动词).
+        - Ensure "isContextPOS": true is set on the group matching the word's POS in the sentence, and "isContextSense": true is set on the specific sense matching the sentence context.
+        """
+        
+        var localHint = ""
+        if let localPOS = context.localPOS, let localLabel = context.localPOSLabel {
+            localHint += "\nLocal NLP tagger hint (for reference, verify with context): POS = \(localPOS) (\(localLabel))"
+        }
+        if let localLemma = context.localLemma {
+            localHint += ", Lemma = \(localLemma)"
+        }
+        
+        let userContent = """
+        Target word: "\(context.word)"
+        Sentence with target occurrence marked by <<...>>:
+        \"\"\"
+        \(context.markedSentence)
+        \"\"\"\(localHint)
+        """
+        
+        let requestBody: [String: Any] = [
+            "model": config.modelName.trimmingCharacters(in: .whitespacesAndNewlines),
+            "stream": true,
+            "stream_options": ["include_usage": true],
+            "temperature": min(config.temperature, 0.2),
+            "messages": [
+                ["role": "system", "content": systemContent],
+                ["role": "user", "content": userContent]
+            ]
+        ]
+        
+        do {
+            request.httpBody = try JSONSerialization.data(withJSONObject: requestBody)
+        } catch {
+            onCompletion(.failure(error))
+            return nil
+        }
+        
+        let delegate = SSEDataDelegate(
+            onDelta: { _ in },
+            onTokenUsage: nil,
+            onCompletion: { [weak self] result in
+                switch result {
+                case .success(let payload):
+                    guard let self = self else { return }
+                    do {
+                        let parsed = try self.parseWordLookupJSON(from: payload.fullText, fallbackContext: context)
+                        onCompletion(.success((parsed, payload.usage)))
+                    } catch {
+                        onCompletion(.failure(error))
+                    }
+                case .failure(let error):
+                    onCompletion(.failure(error))
+                }
+            }
+        )
+        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: .main)
+        let task = session.dataTask(with: request)
+        delegate.task = task
+        task.resume()
+        
+        return task
+    }
+    
+    private func parseWordLookupJSON(from rawText: String, fallbackContext: WordSelectionContext) throws -> WordLookupResult {
+        var cleaned = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        // Extract outermost JSON object {...} if wrapped in markdown fences or extra text
+        if let firstBrace = cleaned.firstIndex(of: "{"),
+           let lastBrace = cleaned.lastIndex(of: "}") {
+            cleaned = String(cleaned[firstBrace...lastBrace])
+        }
+        
+        guard let data = cleaned.data(using: .utf8) else {
+            throw NSError(domain: "LLMService", code: 422, userInfo: [NSLocalizedDescriptionKey: "Invalid UTF-8 response"])
+        }
+        
+        var decoded = try JSONDecoder().decode(WordLookupResult.self, from: data)
+        decoded = normalizeWordLookupResult(decoded, fallbackContext: fallbackContext)
+        return decoded
+    }
+    
+    private func normalizePOS(_ pos: String) -> String {
+        let lower = pos.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if lower == "vt." || lower == "vi." || lower == "v" || lower == "verb" || lower == "vt" || lower == "vi" {
+            return "v."
+        }
+        if lower == "n" || lower == "noun" {
+            return "n."
+        }
+        if lower == "adj" || lower == "adjective" || lower == "a." {
+            return "adj."
+        }
+        if lower == "adv" || lower == "adverb" || lower == "ad." {
+            return "adv."
+        }
+        return pos.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
+    private func normalizeWordLookupResult(_ input: WordLookupResult, fallbackContext: WordSelectionContext) -> WordLookupResult {
+        var res = input
+        if res.word.isEmpty {
+            res.word = fallbackContext.word
+        }
+        if res.lemma.isEmpty {
+            res.lemma = fallbackContext.localLemma ?? fallbackContext.word.lowercased()
+        }
+        res.contextPOS = normalizePOS(res.contextPOS)
+        
+        for i in res.groups.indices {
+            res.groups[i].pos = normalizePOS(res.groups[i].pos)
+        }
+        
+        // Ensure at least one group has isContextPOS == true
+        if !res.groups.contains(where: { $0.isContextPOS }) {
+            if let matchIdx = res.groups.firstIndex(where: { $0.pos.lowercased() == res.contextPOS.lowercased() }) {
+                res.groups[matchIdx].isContextPOS = true
+            } else if !res.contextMeaning.isEmpty {
+                let contextGroup = WordLookupResult.MeaningGroup(
+                    pos: res.contextPOS.isEmpty ? (fallbackContext.localPOS ?? "v./n.") : res.contextPOS,
+                    posLabel: res.contextPOSLabel.isEmpty ? (fallbackContext.localPOSLabel ?? "") : res.contextPOSLabel,
+                    isContextPOS: true,
+                    senses: [WordLookupResult.SenseItem(meaning: res.contextMeaning, isContextSense: true)]
+                )
+                res.groups.insert(contextGroup, at: 0)
+            }
+        }
+        
+        // Inside the active context POS group, ensure at least one sense has isContextSense == true
+        if let activeIdx = res.groups.firstIndex(where: { $0.isContextPOS }) {
+            if !res.groups[activeIdx].senses.contains(where: { $0.isContextSense }) {
+                if !res.contextMeaning.isEmpty,
+                   let matchSenseIdx = res.groups[activeIdx].senses.firstIndex(where: {
+                       $0.meaning.contains(res.contextMeaning) || res.contextMeaning.contains($0.meaning)
+                   }) {
+                    res.groups[activeIdx].senses[matchSenseIdx].isContextSense = true
+                } else if !res.contextMeaning.isEmpty {
+                    res.groups[activeIdx].senses.insert(
+                        WordLookupResult.SenseItem(meaning: res.contextMeaning, isContextSense: true),
+                        at: 0
+                    )
+                } else if !res.groups[activeIdx].senses.isEmpty {
+                    res.groups[activeIdx].senses[0].isContextSense = true
+                }
+            }
+        }
+        
+        return res
+    }
 }
 
 // MARK: - SSE Stream Delegate

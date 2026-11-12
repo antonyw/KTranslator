@@ -30,6 +30,13 @@ struct TranslationPanelView: View {
     @State private var detectedLanguage: Language? = nil
     @State private var tokenUsage: TokenUsage? = nil
     
+    // Contextual English Word Lookup State
+    @State private var selectedWordContext: WordSelectionContext? = nil
+    @State private var wordLookupResult: WordLookupResult? = nil
+    @State private var isLookingUpWord: Bool = false
+    @State private var wordLookupError: String? = nil
+    @State private var activeWordTask: URLSessionDataTask? = nil
+    
     var body: some View {
         VStack(spacing: 0) {
             // Header Bar
@@ -44,6 +51,12 @@ struct TranslationPanelView: View {
                     // Source Input Card
                     sourceCard
                     
+                    // Contextual Word Lookup Card (appears when an English word in sentence is selected)
+                    if let wordContext = selectedWordContext {
+                        wordLookupCard(for: wordContext)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    
                     // Action / Translate Bar
                     translateButton
                     
@@ -52,6 +65,7 @@ struct TranslationPanelView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
+                .animation(.easeInOut(duration: 0.18), value: selectedWordContext != nil)
             }
         }
         .frame(width: 460, height: 480)
@@ -78,6 +92,9 @@ struct TranslationPanelView: View {
         }
         .onChange(of: sourceText) { _, newValue in
             self.autoDetectAndAdjustLanguage(for: newValue)
+            if let currentWordCtx = self.selectedWordContext, currentWordCtx.sentence != newValue {
+                self.clearWordLookup()
+            }
         }
         .onAppear {
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -182,12 +199,27 @@ struct TranslationPanelView: View {
     // MARK: - Source Text Card
     private var sourceCard: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack {
+            HStack(spacing: 6) {
                 Text(L10n.source)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.secondary)
                 
-                Spacer()
+                if EnglishWordAnalyzer.hasEnglishSentenceContext(sourceText) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "text.book.closed")
+                            .font(.system(size: 9))
+                        Text(L10n.wordLookupHint)
+                            .font(.system(size: 9.5))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(.secondary.opacity(0.75))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.primary.opacity(0.04))
+                    .cornerRadius(4)
+                }
+                
+                Spacer(minLength: 4)
                 
                 if !sourceText.isEmpty {
                     HStack(spacing: 4) {
@@ -200,15 +232,25 @@ struct TranslationPanelView: View {
                         CardIconButton(
                             icon: "xmark.circle.fill",
                             tooltip: L10n.clear,
-                            action: { sourceText = "" }
+                            action: {
+                                sourceText = ""
+                                clearWordLookup()
+                            }
                         )
                     }
                 }
             }
             
             ZStack(alignment: .topLeading) {
-                SourceTextView(text: $sourceText, onCommit: triggerTranslate)
-                    .frame(minHeight: 80, maxHeight: 150)
+                SourceTextView(
+                    text: $sourceText,
+                    highlightedRange: selectedWordContext?.range,
+                    onCommit: triggerTranslate,
+                    onWordSelected: { wordContext in
+                        triggerWordLookup(wordContext)
+                    }
+                )
+                .frame(minHeight: 80, maxHeight: 150)
                 
                 if sourceText.isEmpty {
                     Text(L10n.sourcePlaceholder)
@@ -227,6 +269,214 @@ struct TranslationPanelView: View {
             RoundedRectangle(cornerRadius: 10)
                 .stroke(Color.primary.opacity(0.06), lineWidth: 1)
         )
+    }
+    
+    // MARK: - Contextual Word Lookup Card
+    private func wordLookupCard(for context: WordSelectionContext) -> some View {
+        let displayPOS = wordLookupResult?.contextPOS ?? context.localPOS ?? ""
+        let displayPOSLabel = wordLookupResult?.contextPOSLabel ?? context.localPOSLabel ?? ""
+        let displayLemma = wordLookupResult?.lemma ?? context.localLemma ?? context.word.lowercased()
+        let showLemmaBadge = !displayLemma.isEmpty && displayLemma.lowercased() != context.word.lowercased()
+        
+        return VStack(alignment: .leading, spacing: 9) {
+            // 1. Header: Word + Lemma + Phonetic + Context POS Badge + Actions
+            HStack(alignment: .center, spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(context.word)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.primary)
+                    
+                    if showLemmaBadge {
+                        Text("\(L10n.wordLookupLemmaPrefix) \(displayLemma)")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color.primary.opacity(0.06))
+                            .cornerRadius(4)
+                    }
+                    
+                    if let phonetic = wordLookupResult?.phonetic, !phonetic.isEmpty {
+                        Text(phonetic)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundColor(.secondary)
+                    }
+                }
+                
+                if !displayPOS.isEmpty {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "scope")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text("\(L10n.wordLookupContextBadge): \(displayPOS) \(displayPOSLabel)")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .background(posAccentColor(for: displayPOS))
+                    .cornerRadius(5)
+                }
+                
+                Spacer(minLength: 4)
+                
+                HStack(spacing: 4) {
+                    CardIconButton(
+                        icon: "arrow.clockwise",
+                        tooltip: L10n.wordLookupRetry,
+                        action: { triggerWordLookup(context) }
+                    )
+                    
+                    CardIconButton(
+                        icon: "xmark.circle.fill",
+                        tooltip: L10n.wordLookupClose,
+                        action: clearWordLookup
+                    )
+                }
+            }
+            
+            // 2. Body: Loading / Error / Contextual Meaning + Full POS Comparison
+            if let err = wordLookupError {
+                Text(err)
+                    .font(.system(size: 12))
+                    .foregroundColor(.red.opacity(0.9))
+                    .padding(.vertical, 4)
+            } else if isLookingUpWord && wordLookupResult == nil {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(L10n.wordLookupAnalyzing)
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
+                .padding(.vertical, 6)
+            } else if let result = wordLookupResult {
+                // Contextual Meaning Banner
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(posAccentColor(for: result.contextPOS))
+                        Text("\(L10n.wordLookupContextMeaningLabel)：")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundColor(.secondary)
+                        Text(result.contextMeaning)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.primary)
+                            .textSelection(.enabled)
+                    }
+                    
+                    if !result.contextExplanation.isEmpty {
+                        Text(result.contextExplanation)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary.opacity(0.9))
+                            .padding(.leading, 16)
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(posAccentColor(for: result.contextPOS).opacity(0.10))
+                .cornerRadius(7)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .stroke(posAccentColor(for: result.contextPOS).opacity(0.28), lineWidth: 1)
+                )
+                
+                // All Meanings Grouped by Part of Speech (Highlighting Noun vs Verb, etc.)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L10n.wordLookupAllMeaningsLabel)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(.secondary)
+                        .padding(.top, 2)
+                    
+                    ForEach(result.groups) { group in
+                        meaningGroupRow(group)
+                    }
+                }
+            }
+        }
+        .padding(11)
+        .background(Color(NSColor.controlBackgroundColor).opacity(0.65))
+        .cornerRadius(10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.accentColor.opacity(0.25), lineWidth: 1)
+        )
+    }
+    
+    private func meaningGroupRow(_ group: WordLookupResult.MeaningGroup) -> some View {
+        let isCurrentPOS = group.isContextPOS
+        let accent = posAccentColor(for: group.pos)
+        
+        return HStack(alignment: .top, spacing: 8) {
+            // POS Badge Column
+            HStack(spacing: 3) {
+                if isCurrentPOS {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 9.5))
+                }
+                Text("\(group.pos) \(group.posLabel)")
+                    .font(.system(size: 11, weight: isCurrentPOS ? .bold : .semibold))
+            }
+            .foregroundColor(isCurrentPOS ? .white : .secondary)
+            .padding(.horizontal, 6.5)
+            .padding(.vertical, 3)
+            .frame(minWidth: 68, alignment: .center)
+            .background(isCurrentPOS ? accent : Color.primary.opacity(0.06))
+            .cornerRadius(5)
+            
+            // Senses List Column
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(group.senses) { sense in
+                    let isHighlightedSense = isCurrentPOS && sense.isContextSense
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(isHighlightedSense ? "★" : "•")
+                            .font(.system(size: isHighlightedSense ? 10.5 : 11, weight: .bold))
+                            .foregroundColor(isHighlightedSense ? accent : .secondary.opacity(0.6))
+                        
+                        Text(sense.meaning)
+                            .font(.system(size: 12, weight: isHighlightedSense ? .semibold : .regular))
+                            .foregroundColor(isHighlightedSense ? .primary : .secondary)
+                            .textSelection(.enabled)
+                        
+                        if isHighlightedSense {
+                            Text(L10n.wordLookupCurrentSenseBadge)
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundColor(accent)
+                                .padding(.horizontal, 4.5)
+                                .padding(.vertical, 1)
+                                .background(accent.opacity(0.14))
+                                .cornerRadius(3.5)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(isCurrentPOS ? accent.opacity(0.07) : Color.primary.opacity(0.025))
+        .cornerRadius(7)
+        .overlay(
+            RoundedRectangle(cornerRadius: 7)
+                .stroke(isCurrentPOS ? accent.opacity(0.32) : Color.primary.opacity(0.04), lineWidth: 1)
+        )
+    }
+    
+    /// Distinct visual color coding for Verb (v.) vs Noun (n.) vs other POS
+    private func posAccentColor(for pos: String) -> Color {
+        let lower = pos.lowercased()
+        if lower.hasPrefix("v") {
+            return Color.blue
+        } else if lower.hasPrefix("n") {
+            return Color.teal
+        } else if lower.hasPrefix("adj") {
+            return Color.purple
+        } else if lower.hasPrefix("adv") {
+            return Color.orange
+        }
+        return Color.accentColor
     }
     
     // MARK: - Action / Translate Button
@@ -445,44 +695,60 @@ struct TranslationPanelView: View {
     
     private func triggerOCR() {
         WindowManager.shared.recordPreviousApp()
-        WindowManager.shared.hideMainWindow()
-        ScreenCaptureManager.shared.startCropAndOCR { result in
-            WindowManager.shared.activateAndShowMainWindow()
-            switch result {
-            case .success(let recognizedText):
-                let trimmed = recognizedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    self.sourceText = trimmed
-                    self.autoDetectAndAdjustLanguage(for: trimmed)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        self.triggerTranslate()
+        WindowManager.shared.hideMainWindowForCapture()
+        ScreenCaptureManager.shared.startCropAndOCR(
+            onCaptureSuccess: {
+                WindowManager.shared.activateAndShowMainWindow()
+            },
+            onCancel: {
+                WindowManager.shared.activateAndShowMainWindow()
+            },
+            completion: { result in
+                WindowManager.shared.activateAndShowMainWindow()
+                switch result {
+                case .success(let recognizedText):
+                    let trimmed = recognizedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty {
+                        self.sourceText = trimmed
+                        self.autoDetectAndAdjustLanguage(for: trimmed)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                            self.triggerTranslate()
+                        }
                     }
+                case .failure(let error):
+                    self.errorMessage = L10n.ocrError(error.localizedDescription)
                 }
-            case .failure(let error):
-                self.errorMessage = L10n.ocrError(error.localizedDescription)
             }
-        }
+        )
     }
     
     private func triggerAppendOCR() {
         WindowManager.shared.recordPreviousApp()
-        WindowManager.shared.hideMainWindow()
-        ScreenCaptureManager.shared.startCropAndOCR { result in
-            WindowManager.shared.activateAndShowMainWindow()
-            switch result {
-            case .success(let recognizedText):
-                let trimmed = recognizedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    self.appendSourceText(trimmed)
-                    self.autoDetectAndAdjustLanguage(for: self.sourceText)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        self.triggerTranslate()
+        WindowManager.shared.hideMainWindowForCapture()
+        ScreenCaptureManager.shared.startCropAndOCR(
+            onCaptureSuccess: {
+                WindowManager.shared.activateAndShowMainWindow()
+            },
+            onCancel: {
+                WindowManager.shared.activateAndShowMainWindow()
+            },
+            completion: { result in
+                WindowManager.shared.activateAndShowMainWindow()
+                switch result {
+                case .success(let recognizedText):
+                    let trimmed = recognizedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty {
+                        self.appendSourceText(trimmed)
+                        self.autoDetectAndAdjustLanguage(for: self.sourceText)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                            self.triggerTranslate()
+                        }
                     }
+                case .failure(let error):
+                    self.errorMessage = L10n.ocrError(error.localizedDescription)
                 }
-            case .failure(let error):
-                self.errorMessage = L10n.ocrError(error.localizedDescription)
             }
-        }
+        )
     }
     
     private func appendSourceText(_ newText: String) {
@@ -513,6 +779,59 @@ struct TranslationPanelView: View {
                 targetLanguage = .zh
             }
         }
+    }
+    
+    // MARK: - Contextual Word Lookup Actions
+    private func triggerWordLookup(_ context: WordSelectionContext) {
+        activeWordTask?.cancel()
+        activeWordTask = nil
+        
+        selectedWordContext = context
+        wordLookupResult = nil
+        wordLookupError = nil
+        isLookingUpWord = true
+        
+        let config = APIConfig(
+            providerName: providerName,
+            baseURL: baseURL,
+            apiKey: apiKey,
+            modelName: modelName,
+            temperature: temperature
+        )
+        
+        let task = LLMService.shared.lookupWordInContext(
+            context: context,
+            config: config,
+            onCompletion: { result in
+                self.isLookingUpWord = false
+                self.activeWordTask = nil
+                switch result {
+                case .success(let payload):
+                    self.wordLookupResult = payload.result
+                case .failure(let error):
+                    let nsErr = error as NSError
+                    if nsErr.code != NSURLErrorCancelled {
+                        self.wordLookupError = L10n.translationError(error.localizedDescription)
+                    }
+                }
+            }
+        )
+        
+        if task == nil {
+            self.isLookingUpWord = false
+            self.wordLookupError = L10n.invalidBaseURLError
+        } else {
+            self.activeWordTask = task
+        }
+    }
+    
+    private func clearWordLookup() {
+        activeWordTask?.cancel()
+        activeWordTask = nil
+        isLookingUpWord = false
+        wordLookupError = nil
+        wordLookupResult = nil
+        selectedWordContext = nil
     }
 }
 
@@ -567,10 +886,12 @@ struct CardIconButton: View {
     }
 }
 
-// MARK: - Custom Source Text View (Supports Enter to Submit, Shift/Option+Enter for Newline)
+// MARK: - Custom Source Text View (Supports Enter to Submit, Shift/Option+Enter for Newline, and Contextual Word Selection)
 struct SourceTextView: NSViewRepresentable {
     @Binding var text: String
+    var highlightedRange: NSRange? = nil
     var onCommit: () -> Void
+    var onWordSelected: ((WordSelectionContext) -> Void)? = nil
     
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -597,6 +918,7 @@ struct SourceTextView: NSViewRepresentable {
         
         textView.delegate = context.coordinator
         textView.onCommit = onCommit
+        textView.onWordSelected = onWordSelected
         textView.font = NSFont.systemFont(ofSize: 13.5)
         textView.textColor = NSColor.labelColor
         textView.backgroundColor = .clear
@@ -632,6 +954,8 @@ struct SourceTextView: NSViewRepresentable {
             textView.selectedRanges = safeRanges
         }
         textView.onCommit = onCommit
+        textView.onWordSelected = onWordSelected
+        textView.applyWordHighlight(range: highlightedRange)
     }
     
     class Coordinator: NSObject, NSTextViewDelegate {
@@ -699,6 +1023,59 @@ struct SourceTextView: NSViewRepresentable {
 
 class CustomNSTextView: NSTextView {
     var onCommit: (() -> Void)?
+    var onWordSelected: ((WordSelectionContext) -> Void)?
+    private var lastHighlightedRange: NSRange?
+    
+    func applyWordHighlight(range: NSRange?) {
+        guard lastHighlightedRange != range else { return }
+        lastHighlightedRange = range
+        
+        guard let layoutManager = self.layoutManager else { return }
+        let fullRange = NSRange(location: 0, length: (self.string as NSString).length)
+        layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: fullRange)
+        layoutManager.removeTemporaryAttribute(.underlineStyle, forCharacterRange: fullRange)
+        layoutManager.removeTemporaryAttribute(.underlineColor, forCharacterRange: fullRange)
+        
+        if let targetRange = range,
+           targetRange.location != NSNotFound,
+           targetRange.location + targetRange.length <= fullRange.length {
+            layoutManager.addTemporaryAttributes([
+                .backgroundColor: NSColor.controlAccentColor.withAlphaComponent(0.18),
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .underlineColor: NSColor.controlAccentColor
+            ], forCharacterRange: targetRange)
+        }
+    }
+    
+    override func mouseDown(with event: NSEvent) {
+        let isOptionClick = event.modifierFlags.contains(.option)
+        let clickCount = event.clickCount
+        
+        // Standard NSTextView mouseDown tracks double-click and drag-selection synchronously until mouseUp
+        super.mouseDown(with: event)
+        
+        let currentRange = self.selectedRange()
+        
+        // Trigger contextual word lookup on:
+        // 1. Double-clicking a word (clickCount == 2)
+        // 2. Drag-selecting a single word (clickCount == 1 && currentRange.length > 0)
+        // 3. Option + clicking a word (isOptionClick)
+        guard clickCount == 2 || (clickCount == 1 && currentRange.length > 0) || isOptionClick else {
+            return
+        }
+        
+        if let wordContext = EnglishWordAnalyzer.extractWordSelection(
+            in: self.string,
+            selectedRange: currentRange,
+            allowZeroLengthAtCursor: isOptionClick
+        ) {
+            // Snap selection to the complete English word token if user partially dragged or Option-clicked
+            if self.selectedRange() != wordContext.range {
+                self.setSelectedRange(wordContext.range)
+            }
+            self.onWordSelected?(wordContext)
+        }
+    }
     
     override func keyDown(with event: NSEvent) {
         // Return key (keyCode 36) or Keypad Enter (keyCode 76)

@@ -318,4 +318,36 @@ public enum L10n {
     public static var parseModelsError: String {
         tr("error.parse_models")
     }
+    
+    // MARK: - Contextual Word Lookup
+    public static var wordLookupHint: String {
+        isChinese ? "双击、划选或 ⌥+单击句中单词可辨析词义" : "Double-click, select, or ⌥+click a word for contextual definitions"
+    }
+    public static var wordLookupAnalyzing: String {
+        isChinese ? "正在结合句中语境分析全词性与义项..." : "Analyzing contextual POS & all definitions..."
+    }
+    public static var wordLookupTitle: String {
+        isChinese ? "句中词义辨析" : "Contextual Word Analysis"
+    }
+    public static var wordLookupLemmaPrefix: String {
+        isChinese ? "原形:" : "Lemma:"
+    }
+    public static var wordLookupContextBadge: String {
+        isChinese ? "句中词性" : "In Sentence"
+    }
+    public static var wordLookupContextMeaningLabel: String {
+        isChinese ? "当前句中含义" : "Meaning in Sentence"
+    }
+    public static var wordLookupAllMeaningsLabel: String {
+        isChinese ? "全部词性与释义对比" : "All Parts of Speech & Meanings"
+    }
+    public static var wordLookupCurrentSenseBadge: String {
+        isChinese ? "当前语境" : "Active"
+    }
+    public static var wordLookupClose: String {
+        isChinese ? "关闭词义卡片" : "Close Word Lookup"
+    }
+    public static var wordLookupRetry: String {
+        isChinese ? "重新分析单词" : "Retry Word Lookup"
+    }
 }

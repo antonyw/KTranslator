@@ -115,6 +115,11 @@ public final class WindowManager: NSObject, NSWindowDelegate {
         restorePreviousAppFocus()
     }
     
+    /// Hides the main window temporarily before screen capture without clearing or activating previousApp
+    public func hideMainWindowForCapture() {
+        mainWindow?.orderOut(nil)
+    }
+    
     /// Hides the main window when ESC is pressed if window is not pinned
     public func hideMainWindowIfUnpinned() {
         if !isPinned {
@@ -136,14 +141,19 @@ public final class WindowManager: NSObject, NSWindowDelegate {
     public func activateAndShowMainWindow() {
         recordPreviousApp()
         
+        if mainWindow == nil {
+            setupMainWindow(rootView: ContentView())
+        }
+        
         let window: NSWindow? = mainWindow ?? getFallbackMainWindow()
         guard let targetWindow = window else { return }
         
         // 1. Configure collection behavior
         targetWindow.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         
-        // 2. Set window level dynamically based on pinned state
-        targetWindow.level = isPinned ? .floating : .normal
+        // 2. Temporarily elevate window level to .floating so macOS WindowServer unconditionally orders
+        // the panel above the active app even when waking from background after screencapture exits
+        targetWindow.level = .floating
         
         // 3. Move window to the screen containing the mouse cursor
         centerWindowOnMouseScreen(targetWindow)
@@ -153,21 +163,27 @@ public final class WindowManager: NSObject, NSWindowDelegate {
             targetWindow.deminiaturize(nil)
         }
         
-        // 5. Bring window to front
+        // 5. Force activate application and bring window to front
+        NSApp.activate(ignoringOtherApps: true)
+        NSRunningApplication.current.activate(options: [.activateAllWindows])
         targetWindow.makeKeyAndOrderFront(nil)
         targetWindow.orderFrontRegardless()
         
-        // 6. Force activate application
-        if #available(macOS 14.0, *) {
-            NSRunningApplication.current.activate()
-        } else {
-            NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        
-        // 7. Focus input text and select all existing text for quick replacement/deletion
-        DispatchQueue.main.async {
+        // 6. Reinforce key window status on next runloop tick, focus input text, and restore .normal level if unpinned
+        DispatchQueue.main.async { [weak self, weak targetWindow] in
+            guard let self = self, let targetWindow = targetWindow else { return }
+            NSApp.activate(ignoringOtherApps: true)
+            targetWindow.makeKeyAndOrderFront(nil)
             NotificationCenter.default.post(name: .focusAndSelectSourceTextNotification, object: nil)
+            
+            if !self.isPinned {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self, weak targetWindow] in
+                    guard let self = self, let targetWindow = targetWindow else { return }
+                    if !self.isPinned {
+                        targetWindow.level = .normal
+                    }
+                }
+            }
         }
     }
     
@@ -191,10 +207,9 @@ public final class WindowManager: NSObject, NSWindowDelegate {
         return NSApp.windows.first { window in
             let className = String(describing: type(of: window))
             return !className.contains("NSStatusBar")
-                && !className.contains("NSPanel")
                 && !className.contains("NSMenu")
                 && !className.contains("NSToolTip")
-        } ?? NSApp.windows.first
+        }
     }
     
     public func windowShouldClose(_ sender: NSWindow) -> Bool {

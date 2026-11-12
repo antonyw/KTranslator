@@ -18,7 +18,11 @@ class ScreenCaptureManager {
     private init() {}
     
     /// Starts native interactive screen capture saving to temp file, then performs offline OCR
-    func startCropAndOCR(completion: @escaping (Result<String, Error>) -> Void) {
+    func startCropAndOCR(
+        onCaptureSuccess: (() -> Void)? = nil,
+        onCancel: (() -> Void)? = nil,
+        completion: @escaping (Result<String, Error>) -> Void
+    ) {
         // Clean up any leftover temp file
         try? FileManager.default.removeItem(atPath: tempFilePath)
         
@@ -34,9 +38,13 @@ class ScreenCaptureManager {
                 DispatchQueue.main.async {
                     // Check if screenshot file was created (user didn't press ESC)
                     guard FileManager.default.fileExists(atPath: self.tempFilePath) else {
-                        completion(.success(""))
+                        onCancel?()
                         return
                     }
+                    
+                    // Immediately notify caller so the translation window is pulled up right after capture,
+                    // without waiting for Vision OCR model initialization or inference to finish.
+                    onCaptureSuccess?()
                     
                     let fileURL = URL(fileURLWithPath: self.tempFilePath)
                     guard let imageSource = CGImageSourceCreateWithURL(fileURL as CFURL, nil),

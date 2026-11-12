@@ -396,6 +396,176 @@ struct TokenUsage: Codable, Equatable {
     }
 }
 
+// MARK: - English Word Contextual Lookup Models
+
+struct WordSelectionContext: Equatable {
+    var word: String
+    var range: NSRange
+    var sentence: String
+    var localLemma: String?
+    var localPOS: String?
+    var localPOSLabel: String?
+    
+    /// Returns the sentence with the selected word occurrence wrapped in <<...>> for unambiguous LLM context
+    var markedSentence: String {
+        let nsSentence = sentence as NSString
+        guard range.location != NSNotFound,
+              range.location + range.length <= nsSentence.length else {
+            return sentence
+        }
+        let target = nsSentence.substring(with: range)
+        return nsSentence.replacingCharacters(in: range, with: "<<\(target)>>")
+    }
+}
+
+struct WordLookupResult: Codable, Equatable {
+    struct MeaningGroup: Codable, Equatable, Identifiable {
+        var id: String { pos }
+        var pos: String
+        var posLabel: String
+        var isContextPOS: Bool
+        var senses: [SenseItem]
+    }
+    
+    struct SenseItem: Codable, Equatable, Identifiable {
+        var id: String { "\(meaning)-\(isContextSense)" }
+        var meaning: String
+        var isContextSense: Bool
+    }
+    
+    var word: String
+    var lemma: String
+    var phonetic: String
+    var contextPOS: String
+    var contextPOSLabel: String
+    var contextMeaning: String
+    var contextExplanation: String
+    var groups: [MeaningGroup]
+}
+
+enum EnglishWordAnalyzer {
+    private static let validEnglishWordRegex = try? NSRegularExpression(pattern: "^[A-Za-z]+(?:[-'][A-Za-z]+)*$")
+    
+    /// Checks whether a string is a valid single English word
+    static func isEnglishWord(_ token: String) -> Bool {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let range = NSRange(location: 0, length: (trimmed as NSString).length)
+        return validEnglishWordRegex?.firstMatch(in: trimmed, options: [], range: range) != nil
+    }
+    
+    /// Checks whether the given source text contains an English sentence/phrase (at least 2 English words)
+    static func hasEnglishSentenceContext(_ text: String) -> Bool {
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        var englishWordCount = 0
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, _ in
+            let token = String(text[range])
+            if isEnglishWord(token) {
+                englishWordCount += 1
+            }
+            return englishWordCount < 2
+        }
+        return englishWordCount >= 2
+    }
+    
+    /// Extracts a single English word token and its local NLP POS/lemma from a selection range or click index
+    static func extractWordSelection(in text: String, selectedRange: NSRange, allowZeroLengthAtCursor: Bool = false) -> WordSelectionContext? {
+        let nsText = text as NSString
+        guard nsText.length > 0,
+              selectedRange.location != NSNotFound,
+              selectedRange.location + selectedRange.length <= nsText.length else {
+            return nil
+        }
+        
+        if !allowZeroLengthAtCursor && selectedRange.length == 0 {
+            return nil
+        }
+        
+        // Require at least 2 English words in the source text so we only trigger on words inside a sentence/phrase
+        guard hasEnglishSentenceContext(text) else {
+            return nil
+        }
+        
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        tokenizer.setLanguage(.english)
+        
+        var matchedTokens: [(word: String, nsRange: NSRange, swiftRange: Range<String.Index>)] = []
+        
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { tokenSwiftRange, _ in
+            let tokenNSRange = NSRange(tokenSwiftRange, in: text)
+            let intersects: Bool
+            if selectedRange.length == 0 {
+                intersects = NSLocationInRange(selectedRange.location, tokenNSRange)
+                    || (selectedRange.location == NSMaxRange(tokenNSRange))
+            } else {
+                let intersection = NSIntersectionRange(selectedRange, tokenNSRange)
+                intersects = intersection.length > 0
+            }
+            
+            if intersects {
+                let word = String(text[tokenSwiftRange])
+                matchedTokens.append((word, tokenNSRange, tokenSwiftRange))
+            }
+            return true
+        }
+        
+        // Must select exactly one word token, and it must be an English word
+        guard matchedTokens.count == 1,
+              let target = matchedTokens.first,
+              isEnglishWord(target.word) else {
+            return nil
+        }
+        
+        // Perform instant local POS tagging and lemmatization via NLTagger on the full sentence
+        let tagger = NLTagger(tagSchemes: [.lexicalClass, .lemma])
+        tagger.string = text
+        tagger.setLanguage(.english, range: text.startIndex..<text.endIndex)
+        
+        let (posTag, _) = tagger.tag(at: target.swiftRange.lowerBound, unit: .word, scheme: .lexicalClass)
+        let (lemmaTag, _) = tagger.tag(at: target.swiftRange.lowerBound, unit: .word, scheme: .lemma)
+        
+        let mappedPOS = mapNLTagToPOS(posTag)
+        let localLemma = lemmaTag?.rawValue.lowercased()
+        
+        return WordSelectionContext(
+            word: target.word,
+            range: target.nsRange,
+            sentence: text,
+            localLemma: localLemma,
+            localPOS: mappedPOS?.pos,
+            localPOSLabel: mappedPOS?.label
+        )
+    }
+    
+    private static func mapNLTagToPOS(_ tag: NLTag?) -> (pos: String, label: String)? {
+        guard let tag = tag else { return nil }
+        switch tag {
+        case .noun:
+            return ("n.", L10n.isChinese ? "名词" : "Noun")
+        case .verb:
+            return ("v.", L10n.isChinese ? "动词" : "Verb")
+        case .adjective:
+            return ("adj.", L10n.isChinese ? "形容词" : "Adjective")
+        case .adverb:
+            return ("adv.", L10n.isChinese ? "副词" : "Adverb")
+        case .preposition:
+            return ("prep.", L10n.isChinese ? "介词" : "Preposition")
+        case .conjunction:
+            return ("conj.", L10n.isChinese ? "连词" : "Conjunction")
+        case .pronoun:
+            return ("pron.", L10n.isChinese ? "代词" : "Pronoun")
+        case .determiner:
+            return ("det.", L10n.isChinese ? "限定词" : "Determiner")
+        case .interjection:
+            return ("interj.", L10n.isChinese ? "感叹词" : "Interjection")
+        default:
+            return nil
+        }
+    }
+}
+
 extension Notification.Name {
     static let updateSourceTextNotification = Notification.Name("updateSourceTextNotification")
     static let focusAndSelectSourceTextNotification = Notification.Name("focusAndSelectSourceTextNotification")

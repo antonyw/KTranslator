@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import CoreText
 import Vision
 
 // MARK: - Smart Text Processor
@@ -357,7 +358,59 @@ struct SmartTextProcessor {
 class OCRService {
     static let shared = OCRService()
     
+    private static let supportedLanguages = ["en-US", "zh-Hans", "zh-Hant", "ja-JP", "ko-KR", "fr-FR", "de-DE", "es-ES"]
+    private var isWarmingUp = false
+    
     private init() {}
+    
+    /// Pre-warms Vision's CRImageReader and Apple Neural Engine / Espresso OCR models in the background on app launch
+    /// so that the first user-initiated screenshot OCR does not block for ~10-12 seconds on cold model initialization.
+    func warmup() {
+        guard !isWarmingUp else { return }
+        isWarmingUp = true
+        
+        DispatchQueue.global(qos: .utility).async {
+            guard let dummyImage = Self.makeWarmupImage() else { return }
+            let requestHandler = VNImageRequestHandler(cgImage: dummyImage, options: [:])
+            let request = VNRecognizeTextRequest { _, _ in }
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = true
+            request.recognitionLanguages = Self.supportedLanguages
+            try? requestHandler.perform([request])
+        }
+    }
+    
+    private static func makeWarmupImage() -> CGImage? {
+        let width = 120
+        let height = 40
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return nil
+        }
+        
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        
+        let font = CTFontCreateWithName("PingFangSC-Regular" as CFString, 18, nil)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+        ]
+        let attrString = NSAttributedString(string: "Hello 你好", attributes: attributes)
+        let line = CTLineCreateWithAttributedString(attrString)
+        context.textPosition = CGPoint(x: 8, y: 12)
+        CTLineDraw(line, context)
+        
+        return context.makeImage()
+    }
     
     /// Recognizes text from a CGImage using Apple's Vision framework (offline, hardware accelerated)
     func recognizeText(from image: CGImage, mode: OCRLineBreakMode? = nil, completion: @escaping (Result<String, Error>) -> Void) {
@@ -396,7 +449,7 @@ class OCRService {
         
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
-        request.recognitionLanguages = ["en-US", "zh-Hans", "zh-Hant", "ja-JP", "ko-KR", "fr-FR", "de-DE", "es-ES"]
+        request.recognitionLanguages = Self.supportedLanguages
         
         DispatchQueue.global(qos: .userInitiated).async {
             do {

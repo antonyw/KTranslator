@@ -23,29 +23,11 @@ struct KTranslatorApp: App {
             }
             
             Button(L10n.menuOCRTranslate(hotkeyManager.ocrShortcut.displayString)) {
-                WindowManager.shared.recordPreviousApp()
-                WindowManager.shared.hideMainWindow()
-                ScreenCaptureManager.shared.startCropAndOCR { result in
-                    activateAndShowMainWindow()
-                    if case .success(let text) = result, !text.isEmpty {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                            NotificationCenter.default.post(name: .updateSourceTextNotification, object: text, userInfo: ["autoTranslate": true, "append": false])
-                        }
-                    }
-                }
+                triggerOCRTranslate(append: false)
             }
             
             Button(L10n.menuAppendOCRTranslate(hotkeyManager.appendOCRShortcut.displayString)) {
-                WindowManager.shared.recordPreviousApp()
-                WindowManager.shared.hideMainWindow()
-                ScreenCaptureManager.shared.startCropAndOCR { result in
-                    activateAndShowMainWindow()
-                    if case .success(let text) = result, !text.isEmpty {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                            NotificationCenter.default.post(name: .updateSourceTextNotification, object: text, userInfo: ["autoTranslate": true, "append": true])
-                        }
-                    }
-                }
+                triggerOCRTranslate(append: true)
             }
             
             Divider()
@@ -107,39 +89,47 @@ func triggerClipboardTranslate() {
     }
 }
 
+/// Captures a screen region, immediately pulls up the translation window, and translates recognized OCR text
+@MainActor
+func triggerOCRTranslate(append: Bool) {
+    WindowManager.shared.recordPreviousApp()
+    WindowManager.shared.hideMainWindowForCapture()
+    ScreenCaptureManager.shared.startCropAndOCR(
+        onCaptureSuccess: {
+            activateAndShowMainWindow()
+        },
+        completion: { result in
+            activateAndShowMainWindow()
+            if case .success(let text) = result, !text.isEmpty {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    NotificationCenter.default.post(
+                        name: .updateSourceTextNotification,
+                        object: text,
+                        userInfo: ["autoTranslate": true, "append": append]
+                    )
+                }
+            }
+        }
+    )
+}
+
+@MainActor
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Setup persistent NSPanel window
-        DispatchQueue.main.async {
-            WindowManager.shared.setupMainWindow(rootView: ContentView())
-            activateAndShowMainWindow()
-        }
+        // Setup persistent NSPanel window synchronously so it is immediately ready for global hotkeys
+        WindowManager.shared.setupMainWindow(rootView: ContentView())
+        activateAndShowMainWindow()
+        
+        // Pre-warm Vision / ANE OCR models in the background to avoid cold-start lag on first screenshot
+        OCRService.shared.warmup()
         
         // Register Carbon Global System Hotkeys
         HotkeyManager.shared.onOCRTranslate = {
-            WindowManager.shared.recordPreviousApp()
-            WindowManager.shared.hideMainWindow()
-            ScreenCaptureManager.shared.startCropAndOCR { result in
-                activateAndShowMainWindow()
-                if case .success(let text) = result, !text.isEmpty {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        NotificationCenter.default.post(name: .updateSourceTextNotification, object: text, userInfo: ["autoTranslate": true, "append": false])
-                    }
-                }
-            }
+            triggerOCRTranslate(append: false)
         }
         
         HotkeyManager.shared.onAppendOCRTranslate = {
-            WindowManager.shared.recordPreviousApp()
-            WindowManager.shared.hideMainWindow()
-            ScreenCaptureManager.shared.startCropAndOCR { result in
-                activateAndShowMainWindow()
-                if case .success(let text) = result, !text.isEmpty {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        NotificationCenter.default.post(name: .updateSourceTextNotification, object: text, userInfo: ["autoTranslate": true, "append": true])
-                    }
-                }
-            }
+            triggerOCRTranslate(append: true)
         }
         
         HotkeyManager.shared.onClipboardTranslate = {
