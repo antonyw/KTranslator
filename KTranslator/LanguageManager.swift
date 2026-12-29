@@ -130,6 +130,9 @@ public enum L10n {
     public static var menuSwitchModel: String {
         tr("menu.switch_model")
     }
+    public static func menuTranslationStyleWithCurrent(_ style: String) -> String {
+        tr("menu.translation_style_with_current", style)
+    }
     public static var menuPreferences: String {
         tr("menu.preferences")
     }
@@ -283,6 +286,21 @@ public enum L10n {
     public static var promptPlaceholder: String {
         tr("settings.prompt.placeholder")
     }
+    public static var translationStyleLabel: String {
+        tr("translation.style_label")
+    }
+    public static var translationStyleConfigTitle: String {
+        tr("settings.prompt.style_title")
+    }
+    public static var translationStylePickerLabel: String {
+        tr("settings.prompt.style_picker_label")
+    }
+    public static var translationStyleExampleSource: String {
+        tr("settings.prompt.style_example_source")
+    }
+    public static func translationStyleExampleResult(_ text: String) -> String {
+        tr("settings.prompt.style_example_result", text)
+    }
     
     // MARK: - Settings - Shortcuts
     public static var globalShortcuts: String { tr("settings.shortcuts.global") }
@@ -319,9 +337,36 @@ public enum L10n {
         tr("error.parse_models")
     }
     
-    // MARK: - Contextual Word Lookup
+    // MARK: - Contextual Word & Phrase Lookup
     public static var wordLookupHint: String {
-        isChinese ? "双击、划选或 ⌥+单击句中单词可辨析词义" : "Double-click, select, or ⌥+click a word for contextual definitions"
+        isChinese ? "双击或划选词/短语后点解析" : "Double-click or select word/phrase to look up"
+    }
+    public static var wordLookupHintWithPhrases: String {
+        isChinese ? "悬停可见词组框，双击或划选后解析" : "Hover for phrase boxes; double-click or select"
+    }
+    public static var wordLookupAction: String {
+        isChinese ? "语境解析" : "Analyze"
+    }
+    public static var wordLookupCachedAction: String {
+        isChinese ? "查看释义 (缓存)" : "View (Cached)"
+    }
+    public static func wordLookupOnlyWord(_ word: String) -> String {
+        isChinese ? "仅查 \"\(word)\"" : "Only \"\(word)\""
+    }
+    public static var wordLookupPhraseBadge: String {
+        isChinese ? "短语" : "Phrase"
+    }
+    public static var wordLookupWordBadge: String {
+        isChinese ? "单词" : "Word"
+    }
+    public static var wordLookupSelectedLabel: String {
+        isChinese ? "已选" : "Selected"
+    }
+    public static var wordLookupCacheHitBadge: String {
+        isChinese ? "缓存命中 · 0 Token" : "Cached · 0 Tokens"
+    }
+    public static var wordLookupPhraseMeaningsLabel: String {
+        isChinese ? "常见释义与用法" : "Common Meanings & Usage"
     }
     public static var wordLookupAnalyzing: String {
         isChinese ? "正在结合句中语境分析全词性与义项..." : "Analyzing contextual POS & all definitions..."

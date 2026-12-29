@@ -2766,6 +2766,312 @@
           }
         }
       }
+    },
+    "translation_style.literal.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Literal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直译"
+          }
+        }
+      }
+    },
+    "translation_style.literal.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Literal (Faithful)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直译（忠实原文）"
+          }
+        }
+      }
+    },
+    "translation_style.literal.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay close to original wording and sentence structure with near one-to-one meaning correspondence. Avoids free paraphrasing, embellishment, or idioms."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尽可能贴近原词与原句结构，保持近乎一对一的词义对应，不擅自扩写、意译或套用成语习语，适合精读与对照原文。"
+          }
+        }
+      }
+    },
+    "translation_style.literal.example": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拿起手机非常简单，你便能即刻获知世界上正在发生的一切。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拿起手机非常简单，你便能即刻获知世界上正在发生的一切。"
+          }
+        }
+      }
+    },
+    "translation_style.balanced.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平衡"
+          }
+        }
+      }
+    },
+    "translation_style.balanced.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced (Natural)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平衡（自然准确）"
+          }
+        }
+      }
+    },
+    "translation_style.balanced.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances accuracy with natural readability, avoiding heavy localization or creative rewriting."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在忠实原意的基础上兼顾自然流畅，克制本土化改写，不添油加醋，适合日常阅读与工作沟通。"
+          }
+        }
+      }
+    },
+    "translation_style.balanced.example": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拿起手机非常容易，你可以即刻了解到世界上正在发生的任何事。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拿起手机非常容易，你可以即刻了解到世界上正在发生的任何事。"
+          }
+        }
+      }
+    },
+    "translation_style.localized.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idiomatic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地道"
+          }
+        }
+      }
+    },
+    "translation_style.localized.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idiomatic (Localized)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地道（高度本地化）"
+          }
+        }
+      }
+    },
+    "translation_style.localized.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prioritizes native target-language expression, freely restructuring sentences and using idiomatic phrasing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先符合目标语言母语表达习惯，灵活重组句式并运用地道措辞，译文更具文采与本土化风格。"
+          }
+        }
+      }
+    },
+    "translation_style.localized.example": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拿起手机实在是太容易了，只需轻轻一点，世界各地正在发生的一切便尽在掌握。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拿起手机实在是太容易了，只需轻轻一点，世界各地正在发生的一切便尽在掌握。"
+          }
+        }
+      }
+    },
+    "translation.style_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地化"
+          }
+        }
+      }
+    },
+    "settings.prompt.style_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation Localization Level"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译本地化程度"
+          }
+        }
+      }
+    },
+    "settings.prompt.style_picker_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default Localization Level"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认本地化程度"
+          }
+        }
+      }
+    },
+    "settings.prompt.style_example_source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: it's so easy to pick up your phone, you've got that instant access to whatever going on in the world"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文示例：it's so easy to pick up your phone, you've got that instant access to whatever going on in the world"
+          }
+        }
+      }
+    },
+    "settings.prompt.style_example_result": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style preview: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "译文风格：%@"
+          }
+        }
+      }
+    },
+    "menu.translation_style_with_current": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地化: %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

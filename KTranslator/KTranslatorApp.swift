@@ -11,6 +11,7 @@ struct KTranslatorApp: App {
     @ObservedObject private var langManager = LanguageManager.shared
     @ObservedObject private var hotkeyManager = HotkeyManager.shared
     @ObservedObject private var providerManager = LLMProviderManager.shared
+    @AppStorage(TranslationStyle.storageKey) private var translationStyleRaw: String = TranslationStyle.balanced.rawValue
     
     var body: some Scene {
         MenuBarExtra("KTranslator", systemImage: "character.bubble") {
@@ -43,6 +44,21 @@ struct KTranslatorApp: App {
                             } else {
                                 Text(item.displayTitle)
                             }
+                        }
+                    }
+                }
+            }
+            
+            let currentStyle = TranslationStyle.fromStorage(translationStyleRaw)
+            Menu(L10n.menuTranslationStyleWithCurrent(currentStyle.shortTitle)) {
+                ForEach(TranslationStyle.allCases) { style in
+                    Button(action: {
+                        translationStyleRaw = style.rawValue
+                    }) {
+                        if style == currentStyle {
+                            Label(style.title, systemImage: "checkmark")
+                        } else {
+                            Text(style.title)
                         }
                     }
                 }

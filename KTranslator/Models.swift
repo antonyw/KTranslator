@@ -351,7 +351,7 @@ enum PromptMode: String, CaseIterable, Identifiable, Codable {
     var systemPrompt: String {
         switch self {
         case .translate:
-            return "你是一个精通多国语言的专业翻译官。请将用户输入的文本精准、地道地翻译成目标语言。请智能理顺排版产生的软折行，同时保留真实段落、代码与列表结构。只输出翻译结果，不要输出任何额外的解释、开场白或引导词。"
+            return TranslationStyle.balanced.systemPrompt
         case .polish:
             return "你是一个地道的母语表达专家和地道文章润色者。请在保留原文意思的前提下，对输入的文本进行地道、流畅、优雅的润色。直接返回润色后的结果。"
         case .summarize:
@@ -380,6 +380,76 @@ enum OCRLineBreakMode: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum TranslationStyle: String, CaseIterable, Identifiable, Codable {
+    case literal = "literal"
+    case balanced = "balanced"
+    case localized = "localized"
+    
+    static let storageKey = "translationStyle"
+    
+    static func fromStorage(_ rawValue: String) -> TranslationStyle {
+        TranslationStyle(rawValue: rawValue) ?? .balanced
+    }
+    
+    var id: String { rawValue }
+    
+    var shortTitle: String {
+        L10n.tr("translation_style.\(rawValue).short")
+    }
+    
+    var title: String {
+        L10n.tr("translation_style.\(rawValue).title")
+    }
+    
+    var description: String {
+        L10n.tr("translation_style.\(rawValue).desc")
+    }
+    
+    var exampleOutput: String {
+        L10n.tr("translation_style.\(rawValue).example")
+    }
+    
+    var iconName: String {
+        switch self {
+        case .literal: return "text.alignleft"
+        case .balanced: return "slider.horizontal.3"
+        case .localized: return "sparkles"
+        }
+    }
+    
+    var systemPrompt: String {
+        switch self {
+        case .literal:
+            return """
+            你是一个严谨的直译引擎。请将用户输入的文本尽可能贴近原文词汇与句式结构进行准确直译，保持近乎一对一的词义对应：
+            - 忠实传达原文的每一个实词与逻辑关系，不要擅自增删信息、扩写修饰或过度意译。
+            - 避免使用华丽辞藻、套话或过度本土化的成语/习语替代原文直白表达。
+            - 仅在目标语言语法所必需的最小限度内调整语序，确保语义清晰无歧义。
+            - 智能理顺排版产生的软折行，同时保留真实段落、代码与列表结构。
+            - 只输出翻译结果，不要输出任何额外的解释、开场白或引导词。
+
+            You are a strict literal translation engine. Translate the text faithfully into the target language, keeping close to the original wording, clause structure, and near one-to-one word meaning correspondence. Do NOT embellish, paraphrase freely, add unstated phrases, or replace plain expressions with idioms. Make only minimal grammatical adjustments required for readability. Treat soft line breaks caused by formatting as continuous sentences while preserving genuine paragraph breaks, code, and lists. Output ONLY the translation.
+            """
+        case .balanced:
+            return """
+            你是一个专业、克制的翻译引擎。请将用户输入的文本准确、自然地翻译成目标语言：
+            - 忠实还原原文含义与语气，在保持原意和主要结构清晰的前提下使译文流畅自然。
+            - 克制本地化程度：不要为了追求“文采”或“地道”而擅自增添原文没有的意象、修饰语或过度意译。
+            - 智能理顺排版产生的软折行，同时保留真实段落、代码与列表结构。
+            - 只输出翻译结果，不要输出任何额外的解释、开场白或引导词。
+
+            You are a professional, restrained translation engine. Translate the text accurately and naturally into the target language. Keep the output clear and fluent while staying faithful to the source meaning and tone. Avoid over-localization, literary embellishment, or adding imagery not present in the source text. Treat soft line breaks caused by formatting as continuous sentences while preserving genuine paragraph breaks, code, and lists. Output ONLY the translation.
+            """
+        case .localized:
+            return """
+            你是一个精通多国语言的专业翻译官。请将用户输入的文本精准、地道、流畅地本地化翻译成目标语言，优先符合母语者的自然表达习惯，可灵活调整句式并选用恰当的地道表达。请智能理顺排版产生的软折行，同时保留真实段落、代码与列表结构。只输出翻译结果，不要输出任何额外的解释、开场白或引导词。
+
+            You are a professional translation engine. Translate the text into highly natural, idiomatic, fluent, and localized target-language expression that reads as if originally written by a native speaker. Treat soft line breaks caused by formatting as continuous sentences while preserving genuine paragraph breaks, code, and lists. You must only translate the text content, never interpret it. Output ONLY the translation.
+            """
+        }
+    }
+}
+
 struct APIConfig: Codable, Equatable {
     var providerName: String = "DeepSeek"
     var baseURL: String = "https://api.deepseek.com"
@@ -396,7 +466,13 @@ struct TokenUsage: Codable, Equatable {
     }
 }
 
-// MARK: - English Word Contextual Lookup Models
+// MARK: - English Word & Phrase Contextual Lookup Models
+
+struct DetectedPhrase: Equatable, Identifiable {
+    var id: String { "\(range.location)-\(range.length)" }
+    var text: String
+    var range: NSRange
+}
 
 struct WordSelectionContext: Equatable {
     var word: String
@@ -405,8 +481,12 @@ struct WordSelectionContext: Equatable {
     var localLemma: String?
     var localPOS: String?
     var localPOSLabel: String?
+    var isPhrase: Bool = false
+    var wordCount: Int = 1
+    var clickedWord: String? = nil
+    var clickedWordRange: NSRange? = nil
     
-    /// Returns the sentence with the selected word occurrence wrapped in <<...>> for unambiguous LLM context
+    /// Returns the sentence with the selected word or phrase occurrence wrapped in <<...>> for unambiguous LLM context
     var markedSentence: String {
         let nsSentence = sentence as NSString
         guard range.location != NSNotFound,
@@ -420,17 +500,51 @@ struct WordSelectionContext: Equatable {
 
 struct WordLookupResult: Codable, Equatable {
     struct MeaningGroup: Codable, Equatable, Identifiable {
-        var id: String { pos }
+        var id: String { "\(pos)-\(posLabel)" }
         var pos: String
         var posLabel: String
         var isContextPOS: Bool
         var senses: [SenseItem]
+        
+        init(pos: String, posLabel: String, isContextPOS: Bool, senses: [SenseItem]) {
+            self.pos = pos
+            self.posLabel = posLabel
+            self.isContextPOS = isContextPOS
+            self.senses = senses
+        }
+        
+        enum CodingKeys: String, CodingKey {
+            case pos, posLabel, isContextPOS, senses
+        }
+        
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.pos = try container.decodeIfPresent(String.self, forKey: .pos) ?? ""
+            self.posLabel = try container.decodeIfPresent(String.self, forKey: .posLabel) ?? ""
+            self.isContextPOS = try container.decodeIfPresent(Bool.self, forKey: .isContextPOS) ?? false
+            self.senses = try container.decodeIfPresent([SenseItem].self, forKey: .senses) ?? []
+        }
     }
     
     struct SenseItem: Codable, Equatable, Identifiable {
         var id: String { "\(meaning)-\(isContextSense)" }
         var meaning: String
         var isContextSense: Bool
+        
+        init(meaning: String, isContextSense: Bool) {
+            self.meaning = meaning
+            self.isContextSense = isContextSense
+        }
+        
+        enum CodingKeys: String, CodingKey {
+            case meaning, isContextSense
+        }
+        
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.meaning = try container.decodeIfPresent(String.self, forKey: .meaning) ?? ""
+            self.isContextSense = try container.decodeIfPresent(Bool.self, forKey: .isContextSense) ?? false
+        }
     }
     
     var word: String
@@ -441,10 +555,52 @@ struct WordLookupResult: Codable, Equatable {
     var contextMeaning: String
     var contextExplanation: String
     var groups: [MeaningGroup]
+    var entryType: String? = nil
+    
+    init(
+        word: String,
+        lemma: String,
+        phonetic: String,
+        contextPOS: String,
+        contextPOSLabel: String,
+        contextMeaning: String,
+        contextExplanation: String,
+        groups: [MeaningGroup],
+        entryType: String? = nil
+    ) {
+        self.word = word
+        self.lemma = lemma
+        self.phonetic = phonetic
+        self.contextPOS = contextPOS
+        self.contextPOSLabel = contextPOSLabel
+        self.contextMeaning = contextMeaning
+        self.contextExplanation = contextExplanation
+        self.groups = groups
+        self.entryType = entryType
+    }
+    
+    enum CodingKeys: String, CodingKey {
+        case word, lemma, phonetic, contextPOS, contextPOSLabel, contextMeaning, contextExplanation, groups, entryType
+    }
+    
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.word = try container.decodeIfPresent(String.self, forKey: .word) ?? ""
+        self.lemma = try container.decodeIfPresent(String.self, forKey: .lemma) ?? ""
+        self.phonetic = try container.decodeIfPresent(String.self, forKey: .phonetic) ?? ""
+        self.contextPOS = try container.decodeIfPresent(String.self, forKey: .contextPOS) ?? ""
+        self.contextPOSLabel = try container.decodeIfPresent(String.self, forKey: .contextPOSLabel) ?? ""
+        self.contextMeaning = try container.decodeIfPresent(String.self, forKey: .contextMeaning) ?? ""
+        self.contextExplanation = try container.decodeIfPresent(String.self, forKey: .contextExplanation) ?? ""
+        self.groups = try container.decodeIfPresent([MeaningGroup].self, forKey: .groups) ?? []
+        self.entryType = try container.decodeIfPresent(String.self, forKey: .entryType)
+    }
 }
 
 enum EnglishWordAnalyzer {
+    static let maxPhraseWords = 6
     private static let validEnglishWordRegex = try? NSRegularExpression(pattern: "^[A-Za-z]+(?:[-'][A-Za-z]+)*$")
+    private static let sentenceSeparatorSet = CharacterSet(charactersIn: ".?!;\n\r")
     
     /// Checks whether a string is a valid single English word
     static func isEnglishWord(_ token: String) -> Bool {
@@ -469,8 +625,127 @@ enum EnglishWordAnalyzer {
         return englishWordCount >= 2
     }
     
-    /// Extracts a single English word token and its local NLP POS/lemma from a selection range or click index
-    static func extractWordSelection(in text: String, selectedRange: NSRange, allowZeroLengthAtCursor: Bool = false) -> WordSelectionContext? {
+    private static func tokenizeEnglishWords(in text: String) -> [(word: String, nsRange: NSRange, swiftRange: Range<String.Index>)] {
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        tokenizer.setLanguage(.english)
+        var tokens: [(word: String, nsRange: NSRange, swiftRange: Range<String.Index>)] = []
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { tokenSwiftRange, _ in
+            let word = String(text[tokenSwiftRange])
+            let nsRange = NSRange(tokenSwiftRange, in: text)
+            tokens.append((word, nsRange, tokenSwiftRange))
+            return true
+        }
+        return tokens
+    }
+    
+    /// Maps raw phrase strings extracted by the LLM back to non-overlapping NSRanges in sourceText
+    static func matchPhrasesInSource(phrases: [String], sourceText: String) -> [DetectedPhrase] {
+        let nsSource = sourceText as NSString
+        guard nsSource.length > 0, !phrases.isEmpty else { return [] }
+        
+        let sourceWordCount = tokenizeEnglishWords(in: sourceText).filter { isEnglishWord($0.word) }.count
+        guard sourceWordCount >= 2 else { return [] }
+        
+        let trimSet = CharacterSet.whitespacesAndNewlines
+            .union(CharacterSet(charactersIn: "\"'“”‘’`•-*.,;:!?()[]{}"))
+        
+        var candidates: [DetectedPhrase] = []
+        let fullSourceRange = NSRange(location: 0, length: nsSource.length)
+        
+        for rawPhrase in phrases {
+            let cleaned = rawPhrase.trimmingCharacters(in: trimSet)
+            guard !cleaned.isEmpty else { continue }
+            
+            let words = cleaned
+                .components(separatedBy: CharacterSet.whitespacesAndNewlines)
+                .map { $0.trimmingCharacters(in: trimSet) }
+                .filter { !$0.isEmpty }
+            
+            guard words.count >= 2 && words.count <= maxPhraseWords else { continue }
+            guard words.allSatisfy({ isEnglishWord($0) }) else { continue }
+            
+            // Skip if the phrase spans the entire long sentence
+            if sourceWordCount > maxPhraseWords && words.count >= sourceWordCount {
+                continue
+            }
+            
+            let escapedWords = words.map { NSRegularExpression.escapedPattern(for: $0) }
+            let pattern = "(?<![A-Za-z0-9'])" + escapedWords.joined(separator: "\\s+") + "(?![A-Za-z0-9'])"
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                continue
+            }
+            
+            let matches = regex.matches(in: sourceText, options: [], range: fullSourceRange)
+            for match in matches {
+                guard match.range.location != NSNotFound,
+                      NSMaxRange(match.range) <= nsSource.length else { continue }
+                let matchedText = nsSource.substring(with: match.range)
+                candidates.append(DetectedPhrase(text: matchedText, range: match.range))
+            }
+        }
+        
+        // Sort by location ascending, then longer match first for deterministic non-overlapping selection
+        let sorted = candidates.sorted { a, b in
+            if a.range.location != b.range.location {
+                return a.range.location < b.range.location
+            }
+            return a.range.length > b.range.length
+        }
+        
+        var accepted: [DetectedPhrase] = []
+        for candidate in sorted {
+            let overlaps = accepted.contains { existing in
+                NSIntersectionRange(existing.range, candidate.range).length > 0
+            }
+            if !overlaps {
+                accepted.append(candidate)
+            }
+        }
+        return accepted
+    }
+    
+    /// Determines the hover target range (detected phrase preferred over single English word) for a character index
+    static func hoveredTarget(at charIndex: Int, in text: String, detectedPhrases: [DetectedPhrase]) -> (range: NSRange, isPhrase: Bool)? {
+        let nsText = text as NSString
+        guard charIndex >= 0 && charIndex < nsText.length,
+              hasEnglishSentenceContext(text) else {
+            return nil
+        }
+        
+        for phrase in detectedPhrases {
+            if NSLocationInRange(charIndex, phrase.range) {
+                return (phrase.range, true)
+            }
+        }
+        
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        tokenizer.setLanguage(.english)
+        
+        var found: (range: NSRange, isPhrase: Bool)? = nil
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { tokenSwiftRange, _ in
+            let tokenNSRange = NSRange(tokenSwiftRange, in: text)
+            if NSLocationInRange(charIndex, tokenNSRange) {
+                let word = String(text[tokenSwiftRange])
+                if isEnglishWord(word) {
+                    found = (tokenNSRange, false)
+                }
+                return false
+            }
+            return true
+        }
+        return found
+    }
+    
+    /// Extracts a single English word or multi-word phrase (1...maxPhraseWords) with optional snapping to detected phrases
+    static func extractSelection(
+        in text: String,
+        selectedRange: NSRange,
+        allowZeroLengthAtCursor: Bool = false,
+        detectedPhrases: [DetectedPhrase] = [],
+        preferDetectedPhrase: Bool = false
+    ) -> WordSelectionContext? {
         let nsText = text as NSString
         guard nsText.length > 0,
               selectedRange.location != NSNotFound,
@@ -482,43 +757,79 @@ enum EnglishWordAnalyzer {
             return nil
         }
         
-        // Require at least 2 English words in the source text so we only trigger on words inside a sentence/phrase
+        // Require at least 2 English words in the source text so we only trigger on words/phrases inside a sentence
         guard hasEnglishSentenceContext(text) else {
             return nil
         }
         
-        let tokenizer = NLTokenizer(unit: .word)
-        tokenizer.string = text
-        tokenizer.setLanguage(.english)
-        
+        let allTokens = tokenizeEnglishWords(in: text)
         var matchedTokens: [(word: String, nsRange: NSRange, swiftRange: Range<String.Index>)] = []
         
-        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { tokenSwiftRange, _ in
-            let tokenNSRange = NSRange(tokenSwiftRange, in: text)
+        for token in allTokens {
             let intersects: Bool
             if selectedRange.length == 0 {
-                intersects = NSLocationInRange(selectedRange.location, tokenNSRange)
-                    || (selectedRange.location == NSMaxRange(tokenNSRange))
+                intersects = NSLocationInRange(selectedRange.location, token.nsRange)
+                    || (selectedRange.location == NSMaxRange(token.nsRange))
             } else {
-                let intersection = NSIntersectionRange(selectedRange, tokenNSRange)
-                intersects = intersection.length > 0
+                intersects = NSIntersectionRange(selectedRange, token.nsRange).length > 0
             }
-            
             if intersects {
-                let word = String(text[tokenSwiftRange])
-                matchedTokens.append((word, tokenNSRange, tokenSwiftRange))
+                matchedTokens.append(token)
             }
-            return true
         }
         
-        // Must select exactly one word token, and it must be an English word
-        guard matchedTokens.count == 1,
-              let target = matchedTokens.first,
-              isEnglishWord(target.word) else {
+        guard !matchedTokens.isEmpty else { return nil }
+        
+        // Snap single-word double-click/Option-click to containing detected phrase when enabled
+        if preferDetectedPhrase && matchedTokens.count == 1, let single = matchedTokens.first, isEnglishWord(single.word) {
+            if let phrase = detectedPhrases.first(where: { NSIntersectionRange($0.range, single.nsRange).length > 0 }),
+               NSMaxRange(phrase.range) <= nsText.length {
+                let phraseText = nsText.substring(with: phrase.range)
+                let phraseWordCount = tokenizeEnglishWords(in: phraseText).filter { isEnglishWord($0.word) }.count
+                return WordSelectionContext(
+                    word: phraseText,
+                    range: phrase.range,
+                    sentence: text,
+                    localLemma: nil,
+                    localPOS: "phr.",
+                    localPOSLabel: L10n.isChinese ? "短语/词组" : "Phrase",
+                    isPhrase: true,
+                    wordCount: max(2, phraseWordCount),
+                    clickedWord: single.word,
+                    clickedWordRange: single.nsRange
+                )
+            }
+        }
+        
+        guard matchedTokens.count >= 1 && matchedTokens.count <= maxPhraseWords,
+              matchedTokens.allSatisfy({ isEnglishWord($0.word) }) else {
             return nil
         }
         
-        // Perform instant local POS tagging and lemmatization via NLTagger on the full sentence
+        // Multi-word phrase selection
+        if matchedTokens.count >= 2,
+           let first = matchedTokens.first,
+           let last = matchedTokens.last {
+            let combinedRange = NSRange(location: first.nsRange.location, length: NSMaxRange(last.nsRange) - first.nsRange.location)
+            guard NSMaxRange(combinedRange) <= nsText.length else { return nil }
+            let betweenText = nsText.substring(with: combinedRange)
+            if betweenText.rangeOfCharacter(from: sentenceSeparatorSet) != nil {
+                return nil
+            }
+            return WordSelectionContext(
+                word: betweenText,
+                range: combinedRange,
+                sentence: text,
+                localLemma: nil,
+                localPOS: "phr.",
+                localPOSLabel: L10n.isChinese ? "短语/词组" : "Phrase",
+                isPhrase: true,
+                wordCount: matchedTokens.count
+            )
+        }
+        
+        // Single-word selection with instant local NLP POS tagging and lemmatization
+        guard let target = matchedTokens.first else { return nil }
         let tagger = NLTagger(tagSchemes: [.lexicalClass, .lemma])
         tagger.string = text
         tagger.setLanguage(.english, range: text.startIndex..<text.endIndex)
@@ -535,8 +846,24 @@ enum EnglishWordAnalyzer {
             sentence: text,
             localLemma: localLemma,
             localPOS: mappedPOS?.pos,
-            localPOSLabel: mappedPOS?.label
+            localPOSLabel: mappedPOS?.label,
+            isPhrase: false,
+            wordCount: 1
         )
+    }
+    
+    /// Extracts a single English word token and its local NLP POS/lemma from a selection range or click index
+    static func extractWordSelection(in text: String, selectedRange: NSRange, allowZeroLengthAtCursor: Bool = false) -> WordSelectionContext? {
+        guard let ctx = extractSelection(
+            in: text,
+            selectedRange: selectedRange,
+            allowZeroLengthAtCursor: allowZeroLengthAtCursor,
+            detectedPhrases: [],
+            preferDetectedPhrase: false
+        ), !ctx.isPhrase else {
+            return nil
+        }
+        return ctx
     }
     
     private static func mapNLTagToPOS(_ tag: NLTag?) -> (pos: String, label: String)? {

@@ -18,6 +18,7 @@ struct SettingsView: View {
     @AppStorage("modelName") private var modelName: String = ""
     @AppStorage("temperature") private var temperature: Double = 0.3
     @AppStorage("customPrompt") private var customPrompt: String = ""
+    @AppStorage(TranslationStyle.storageKey) private var translationStyleRaw: String = TranslationStyle.balanced.rawValue
     @AppStorage("ocrLineBreakMode") private var ocrLineBreakMode: String = OCRLineBreakMode.smart.rawValue
     
     @State private var selectedTab: Int = 0
@@ -401,6 +402,74 @@ struct SettingsView: View {
     // MARK: - Tab 3: Prompt Settings
     private var promptSettingsTab: some View {
         VStack(alignment: .leading, spacing: 18) {
+            // Translation Localization Level Section
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.translationStyleConfigTitle)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.secondary)
+                
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L10n.translationStylePickerLabel)
+                            .font(.system(size: 12.5, weight: .medium))
+                        
+                        Picker("", selection: $translationStyleRaw) {
+                            ForEach(TranslationStyle.allCases) { style in
+                                Text(style.shortTitle).tag(style.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                    }
+                    
+                    let selectedStyle = TranslationStyle.fromStorage(translationStyleRaw)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 6) {
+                            Image(systemName: selectedStyle.iconName)
+                                .foregroundColor(.accentColor)
+                                .font(.system(size: 13))
+                            Text(selectedStyle.title)
+                                .font(.system(size: 12.5, weight: .semibold))
+                        }
+                        
+                        Text(selectedStyle.description)
+                            .font(.system(size: 11.5))
+                            .foregroundColor(.secondary)
+                            .lineSpacing(3)
+                        
+                        Divider()
+                            .opacity(0.15)
+                        
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.translationStyleExampleSource)
+                                .font(.system(size: 10.5))
+                                .foregroundColor(.secondary)
+                                .lineSpacing(2)
+                            
+                            Text(L10n.translationStyleExampleResult(selectedStyle.exampleOutput))
+                                .font(.system(size: 11))
+                                .foregroundColor(.primary.opacity(0.9))
+                                .lineSpacing(2)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.accentColor.opacity(0.04))
+                    .cornerRadius(8)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color.accentColor.opacity(0.12), lineWidth: 1)
+                    )
+                }
+                .padding(14)
+                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                )
+            }
+            
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(L10n.customPromptTitle)

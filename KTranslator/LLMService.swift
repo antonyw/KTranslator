@@ -5,6 +5,136 @@
 
 import Foundation
 
+/// Incrementally filters out a trailing `<<<PHRASES>>>...` metadata section from streamed LLM translations.
+struct PhraseStreamFilter {
+    static let marker = "<<<PHRASES>>>"
+    
+    private var pendingBuffer: String = ""
+    private var inPhraseSection: Bool = false
+    private var rawPhraseSection: String = ""
+    private(set) var emittedTranslation: String = ""
+    
+    mutating func consume(_ delta: String) -> String {
+        guard !delta.isEmpty else { return "" }
+        
+        if inPhraseSection {
+            rawPhraseSection += delta
+            return ""
+        }
+        
+        pendingBuffer += delta
+        
+        if let markerRange = pendingBuffer.range(of: Self.marker) {
+            var prefix = String(pendingBuffer[..<markerRange.lowerBound])
+            let remainder = String(pendingBuffer[markerRange.upperBound...])
+            
+            // Trim trailing newlines/spaces right before the marker only if we already have translation content
+            if !emittedTranslation.isEmpty || !prefix.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                while let last = prefix.last, last == "\n" || last == "\r" || last == " " || last == "\t" {
+                    prefix.removeLast()
+                }
+            }
+            
+            pendingBuffer = ""
+            inPhraseSection = true
+            rawPhraseSection = remainder
+            emittedTranslation += prefix
+            return prefix
+        }
+        
+        // Hold back any trailing substring that could be the beginning of optional whitespace/newlines + marker
+        let holdbackStart = Self.computeHoldbackStartIndex(in: pendingBuffer)
+        let safePrefix = String(pendingBuffer[..<holdbackStart])
+        pendingBuffer = String(pendingBuffer[holdbackStart...])
+        emittedTranslation += safePrefix
+        return safePrefix
+    }
+    
+    mutating func finish() -> (remainingTranslation: String, phrases: [String]) {
+        if !inPhraseSection {
+            let remaining = pendingBuffer
+            pendingBuffer = ""
+            emittedTranslation += remaining
+            return (remaining, [])
+        }
+        
+        let parsed = Self.parsePhrases(from: rawPhraseSection)
+        rawPhraseSection = ""
+        return ("", parsed)
+    }
+    
+    private static func computeHoldbackStartIndex(in buffer: String) -> String.Index {
+        let markerChars = Array(marker)
+        var earliestHoldback = buffer.endIndex
+        
+        // 1. Check if buffer ends with a non-empty prefix of `marker`, optionally preceded by whitespace/newlines
+        var idx = buffer.startIndex
+        while idx < buffer.endIndex {
+            let suffix = buffer[idx...]
+            if isPotentialDelimiterPrefix(suffix, markerChars: markerChars) {
+                earliestHoldback = idx
+                break
+            }
+            idx = buffer.index(after: idx)
+        }
+        
+        return earliestHoldback
+    }
+    
+    private static func isPotentialDelimiterPrefix(_ substring: Substring, markerChars: [Character]) -> Bool {
+        // Must start with newline/space/tab or '<'
+        var cursor = substring.startIndex
+        var sawNewlineOrWhitespace = false
+        while cursor < substring.endIndex {
+            let ch = substring[cursor]
+            if ch == "\n" || ch == "\r" || ch == " " || ch == "\t" {
+                sawNewlineOrWhitespace = true
+                cursor = substring.index(after: cursor)
+            } else {
+                break
+            }
+        }
+        
+        // If only trailing newlines/whitespace remain, hold them back in case `<<<PHRASES>>>` follows next
+        if cursor == substring.endIndex {
+            return sawNewlineOrWhitespace
+        }
+        
+        // Otherwise, the non-whitespace remainder must be a prefix of `<<<PHRASES>>>`
+        let remaining = substring[cursor...]
+        guard remaining.count < markerChars.count else { return false }
+        for (offset, ch) in remaining.enumerated() {
+            if ch != markerChars[offset] {
+                return false
+            }
+        }
+        return true
+    }
+    
+    static func parsePhrases(from raw: String) -> [String] {
+        var cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleaned = cleaned.replacingOccurrences(of: "```", with: "")
+        
+        let trimSet = CharacterSet.whitespacesAndNewlines
+            .union(CharacterSet(charactersIn: "\"'“”‘’`•-*"))
+        
+        var seen = Set<String>()
+        var result: [String] = []
+        
+        let parts = cleaned.components(separatedBy: CharacterSet(charactersIn: "|\n\r"))
+        for part in parts {
+            let item = part.trimmingCharacters(in: trimSet)
+            guard !item.isEmpty else { continue }
+            let lower = item.lowercased()
+            if lower == "none" || lower == "n/a" || lower == "无" { continue }
+            if seen.insert(lower).inserted {
+                result.append(item)
+            }
+        }
+        return result
+    }
+}
+
 class LLMService {
     static let shared = LLMService()
     
@@ -97,15 +227,17 @@ class LLMService {
     }
     
     /// Sends a streaming translation request to an OpenAI-compatible API endpoint
-    /// Sends a streaming translation request to an OpenAI-compatible API endpoint
     func translateStream(
         text: String,
         sourceLanguage: Language,
         targetLanguage: Language,
         mode: PromptMode,
+        translationStyle: TranslationStyle = .balanced,
         config: APIConfig,
         customPrompt: String,
+        extractEnglishPhrases: Bool = false,
         onDelta: @escaping (String) -> Void,
+        onPhrasesExtracted: (([String]) -> Void)? = nil,
         onTokenUsage: ((TokenUsage) -> Void)? = nil,
         onCompletion: @escaping (Result<(fullText: String, usage: TokenUsage?), Error>) -> Void
     ) -> URLSessionDataTask? {
@@ -125,13 +257,19 @@ class LLMService {
             request.setValue("Bearer \(trimmedKey)", forHTTPHeaderField: "Authorization")
         }
         
-        // System Prompt construction (pot style)
-        let systemContent: String
+        // System Prompt construction
+        var systemContent: String
         if mode == .custom && !customPrompt.isEmpty {
             systemContent = customPrompt
+        } else if mode == .translate {
+            systemContent = translationStyle.systemPrompt
         } else {
-            systemContent = mode.systemPrompt + "\n" +
-            "You are a professional translation engine. Please translate the text into colloquial, professional, elegant and fluent content. Treat soft line breaks caused by formatting as continuous sentences, while preserving genuine paragraph breaks and lists. You must only translate the text content, never interpret it."
+            systemContent = mode.systemPrompt
+        }
+        
+        let shouldExtractPhrases = extractEnglishPhrases && mode == .translate
+        if shouldExtractPhrases {
+            systemContent += "\n\nAfter the translation, output a new line `\(PhraseStreamFilter.marker)` followed by 1-6 notable multi-word English phrases, phrasal verbs, or collocations verbatim from the source text, separated by `|` (e.g. `pick up|instant access|going on`). If none, output only `\(PhraseStreamFilter.marker)`."
         }
         
         // User Prompt construction
@@ -152,11 +290,15 @@ class LLMService {
             """
         }
         
+        let effectiveTemperature = (mode == .translate && translationStyle == .literal)
+            ? min(config.temperature, 0.2)
+            : config.temperature
+        
         let requestBody: [String: Any] = [
             "model": config.modelName.trimmingCharacters(in: .whitespacesAndNewlines),
             "stream": true,
             "stream_options": ["include_usage": true],
-            "temperature": config.temperature,
+            "temperature": effectiveTemperature,
             "messages": [
                 ["role": "system", "content": systemContent],
                 ["role": "user", "content": userContent]
@@ -170,7 +312,36 @@ class LLMService {
             return nil
         }
         
-        let delegate = SSEDataDelegate(onDelta: onDelta, onTokenUsage: onTokenUsage, onCompletion: onCompletion)
+        let delegate: SSEDataDelegate
+        if shouldExtractPhrases {
+            var filter = PhraseStreamFilter()
+            delegate = SSEDataDelegate(
+                onDelta: { rawDelta in
+                    let cleanChunk = filter.consume(rawDelta)
+                    if !cleanChunk.isEmpty {
+                        onDelta(cleanChunk)
+                    }
+                },
+                onTokenUsage: onTokenUsage,
+                onCompletion: { result in
+                    switch result {
+                    case .success(let payload):
+                        let finished = filter.finish()
+                        if !finished.remainingTranslation.isEmpty {
+                            onDelta(finished.remainingTranslation)
+                        }
+                        if !finished.phrases.isEmpty {
+                            onPhrasesExtracted?(finished.phrases)
+                        }
+                        onCompletion(.success((fullText: filter.emittedTranslation, usage: payload.usage)))
+                    case .failure(let error):
+                        onCompletion(.failure(error))
+                    }
+                }
+            )
+        } else {
+            delegate = SSEDataDelegate(onDelta: onDelta, onTokenUsage: onTokenUsage, onCompletion: onCompletion)
+        }
         let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: .main)
         let task = session.dataTask(with: request)
         delegate.task = task
@@ -200,61 +371,47 @@ class LLMService {
             request.setValue("Bearer \(trimmedKey)", forHTTPHeaderField: "Authorization")
         }
         
-        let systemContent = """
-        You are an expert English-Chinese lexicographer and contextual linguistics analyzer.
-        The user will provide an English sentence where one target word occurrence is wrapped in <<...>>, along with the target word.
-        Your task is to:
-        1. Identify the target word's base dictionary form (lemma) and IPA phonetic transcription (e.g. "/bʊk/").
-        2. Determine the exact part of speech of the <<target word>> in this specific sentence (especially distinguishing whether it is used as a Verb "v." or a Noun "n.", or "adj.", "adv.", "prep.", "conj.", "pron.", "aux.") and its exact Chinese meaning in this sentence.
-        3. List ALL common parts of speech and ALL common Chinese meanings of this word (based on its base lemma form). IMPORTANT: Many English words have both Noun ("n.") and Verb ("v.") meanings—if the word can be used as both a noun and a verb in English, you MUST include both the "n." group and the "v." group with their major senses so the user can compare them.
-        4. Highlight which part of speech ("isContextPOS": true) and which specific sense ("isContextSense": true) apply to the <<target word>> in this sentence.
-
-        Return ONLY a valid JSON object without markdown code blocks or extra commentary, strictly matching this structure:
-        {
-          "word": "book",
-          "lemma": "book",
-          "phonetic": "/bʊk/",
-          "contextPOS": "v.",
-          "contextPOSLabel": "动词",
-          "contextMeaning": "预订，预约",
-          "contextExplanation": "在句中作动词（to book a flight），意为预订机票。",
-          "groups": [
-            {
-              "pos": "n.",
-              "posLabel": "名词",
-              "isContextPOS": false,
-              "senses": [
-                { "meaning": "书，书籍；著作，卷", "isContextSense": false },
-                { "meaning": "账簿，名册，记录本", "isContextSense": false }
-              ]
-            },
-            {
-              "pos": "v.",
-              "posLabel": "动词",
-              "isContextPOS": true,
-              "senses": [
-                { "meaning": "预订，预约（机票、房间、座位等）", "isContextSense": true },
-                { "meaning": "登记，立案；给（犯规球员）记名警告", "isContextSense": false }
-              ]
-            }
-          ]
+        let systemContent: String
+        if context.isPhrase {
+            systemContent = """
+            English-Chinese contextual phrase analyzer. Analyze the English phrase wrapped in <<...>>.
+            Return ONLY valid JSON (no markdown fences):
+            {"word":"","lemma":"","phonetic":"","entryType":"phrase","contextPOS":"","contextPOSLabel":"","contextMeaning":"","contextExplanation":"","groups":[{"pos":"","posLabel":"","isContextPOS":true,"senses":[{"meaning":"","isContextSense":true}]}]}
+            Rules:
+            - "lemma": base phrase form (e.g. "go on" for "going on"). "phonetic": "".
+            - "contextPOS": one of "v. phr." (动词短语), "n. phr." (名词词组), "adj. phr." (形容词短语), "prep. phr." (介词短语), "idiom" (习语/固定搭配), "phr." (短语).
+            - "contextMeaning": concise exact Chinese meaning in this sentence.
+            - "contextExplanation": brief 1-sentence Chinese contextual usage note (literal vs figurative if helpful).
+            - "groups": common meanings of this phrase grouped by type; mark the active group "isContextPOS":true and active sense "isContextSense":true.
+            """
+        } else {
+            systemContent = """
+            English-Chinese lexicographer. Analyze the single English word wrapped in <<...>> in context.
+            Return ONLY valid JSON (no markdown fences):
+            {"word":"","lemma":"","phonetic":"","entryType":"word","contextPOS":"","contextPOSLabel":"","contextMeaning":"","contextExplanation":"","groups":[{"pos":"","posLabel":"","isContextPOS":true,"senses":[{"meaning":"","isContextSense":true}]}]}
+            Rules:
+            - "lemma": base form; "phonetic": IPA e.g. "/bʊk/".
+            - Standard POS: "n." (名词), "v." (动词, merge vt./vi.), "adj." (形容词), "adv." (副词), "prep." (介词), "conj." (连词), "pron." (代词), "aux." (助动词).
+            - Include ALL common POS groups (especially both "n." and "v." if the word has both) with concise Chinese senses.
+            - Mark the exact sentence POS "isContextPOS":true and exact sense "isContextSense":true.
+            - "contextExplanation": brief 1-sentence Chinese note explaining its role in this sentence.
+            """
         }
-        Rules:
-        - Standardize POS abbreviations to: "n." (名词), "v." (动词, merge vt. and vi. into "v."), "adj." (形容词), "adv." (副词), "prep." (介词), "conj." (连词), "pron." (代词), "aux." (助动词/情态动词).
-        - Ensure "isContextPOS": true is set on the group matching the word's POS in the sentence, and "isContextSense": true is set on the specific sense matching the sentence context.
-        """
         
         var localHint = ""
-        if let localPOS = context.localPOS, let localLabel = context.localPOSLabel {
-            localHint += "\nLocal NLP tagger hint (for reference, verify with context): POS = \(localPOS) (\(localLabel))"
-        }
-        if let localLemma = context.localLemma {
-            localHint += ", Lemma = \(localLemma)"
+        if !context.isPhrase {
+            if let localPOS = context.localPOS, let localLabel = context.localPOSLabel {
+                localHint += "\nNLP hint: POS=\(localPOS)(\(localLabel))"
+            }
+            if let localLemma = context.localLemma {
+                localHint += ", lemma=\(localLemma)"
+            }
         }
         
+        let targetLabel = context.isPhrase ? "Target phrase" : "Target word"
         let userContent = """
-        Target word: "\(context.word)"
-        Sentence with target occurrence marked by <<...>>:
+        \(targetLabel): "\(context.word)"
+        Sentence:
         \"\"\"
         \(context.markedSentence)
         \"\"\"\(localHint)
@@ -324,6 +481,24 @@ class LLMService {
     
     private func normalizePOS(_ pos: String) -> String {
         let lower = pos.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if lower == "v. phr." || lower == "v.phr." || lower == "vp" || lower == "phrasal verb" {
+            return "v. phr."
+        }
+        if lower == "n. phr." || lower == "n.phr." || lower == "np" || lower == "noun phrase" {
+            return "n. phr."
+        }
+        if lower == "adj. phr." || lower == "adj.phr." || lower == "adjective phrase" {
+            return "adj. phr."
+        }
+        if lower == "prep. phr." || lower == "prep.phr." || lower == "prepositional phrase" {
+            return "prep. phr."
+        }
+        if lower == "idiom" || lower == "idiom." {
+            return "idiom"
+        }
+        if lower == "phr." || lower == "phr" || lower == "phrase" {
+            return "phr."
+        }
         if lower == "vt." || lower == "vi." || lower == "v" || lower == "verb" || lower == "vt" || lower == "vi" {
             return "v."
         }
@@ -347,7 +522,16 @@ class LLMService {
         if res.lemma.isEmpty {
             res.lemma = fallbackContext.localLemma ?? fallbackContext.word.lowercased()
         }
+        if res.entryType == nil || res.entryType?.isEmpty == true {
+            res.entryType = fallbackContext.isPhrase ? "phrase" : "word"
+        }
         res.contextPOS = normalizePOS(res.contextPOS)
+        if res.contextPOS.isEmpty && fallbackContext.isPhrase {
+            res.contextPOS = "phr."
+        }
+        if res.contextPOSLabel.isEmpty && fallbackContext.isPhrase {
+            res.contextPOSLabel = L10n.isChinese ? "短语" : "Phrase"
+        }
         
         for i in res.groups.indices {
             res.groups[i].pos = normalizePOS(res.groups[i].pos)
@@ -358,9 +542,11 @@ class LLMService {
             if let matchIdx = res.groups.firstIndex(where: { $0.pos.lowercased() == res.contextPOS.lowercased() }) {
                 res.groups[matchIdx].isContextPOS = true
             } else if !res.contextMeaning.isEmpty {
+                let defaultPOS = fallbackContext.isPhrase ? "phr." : (fallbackContext.localPOS ?? "v./n.")
+                let defaultLabel = fallbackContext.isPhrase ? (L10n.isChinese ? "短语" : "Phrase") : (fallbackContext.localPOSLabel ?? "")
                 let contextGroup = WordLookupResult.MeaningGroup(
-                    pos: res.contextPOS.isEmpty ? (fallbackContext.localPOS ?? "v./n.") : res.contextPOS,
-                    posLabel: res.contextPOSLabel.isEmpty ? (fallbackContext.localPOSLabel ?? "") : res.contextPOSLabel,
+                    pos: res.contextPOS.isEmpty ? defaultPOS : res.contextPOS,
+                    posLabel: res.contextPOSLabel.isEmpty ? defaultLabel : res.contextPOSLabel,
                     isContextPOS: true,
                     senses: [WordLookupResult.SenseItem(meaning: res.contextMeaning, isContextSense: true)]
                 )
